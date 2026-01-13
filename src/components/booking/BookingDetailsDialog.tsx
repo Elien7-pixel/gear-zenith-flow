@@ -139,7 +139,7 @@ export function BookingDetailsDialog({ bookingId, open, onOpenChange, context = 
               <div>
                 <span className="text-muted-foreground block">Duration</span>
                 <p className="font-medium">
-                  {booking.shoot_duration === 'full_day' ? 'Full Day (4 hours)' : 'Half Day (3 hours)'}
+                  {booking.shoot_duration === 'full_day' ? 'Full Day (6 hours)' : 'Half Day (3 hours)'}
                 </p>
               </div>
             </div>

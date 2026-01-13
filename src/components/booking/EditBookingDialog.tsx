@@ -247,7 +247,7 @@ export function EditBookingDialog({ bookingId, open, onOpenChange, onSuccess }: 
               <Input
                 value={formData.track_number}
                 onChange={(e) => setFormData({ ...formData, track_number: e.target.value })}
-                placeholder="Track number"
+                placeholder="Enter job bag number"
                 className={errors.track_number ? 'border-destructive' : ''}
               />
               {errors.track_number && <p className="text-sm text-destructive">{errors.track_number}</p>}
@@ -292,7 +292,7 @@ export function EditBookingDialog({ bookingId, open, onOpenChange, onSuccess }: 
                 </div>
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="full_day" id="edit_full_day" />
-                  <Label htmlFor="edit_full_day" className="cursor-pointer">Full Day (4 hours)</Label>
+                  <Label htmlFor="edit_full_day" className="cursor-pointer">Full Day (6 hours)</Label>
                 </div>
               </RadioGroup>
             </div>

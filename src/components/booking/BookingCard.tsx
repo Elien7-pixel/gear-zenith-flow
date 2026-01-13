@@ -55,7 +55,7 @@ export function BookingCard({ booking, onClick, showCreator, onEdit }: BookingCa
           </div>
           <div className="flex items-center gap-2 text-muted-foreground">
             <Film className="h-4 w-4" />
-            <span>{booking.shoot_duration === 'full_day' ? 'Full Day' : 'Half Day'}</span>
+            <span>{booking.shoot_duration === 'full_day' ? 'Full Day (6 hrs)' : 'Half Day (3 hrs)'}</span>
           </div>
           <div className="flex items-center gap-2 text-muted-foreground">
             <Calendar className="h-4 w-4" />
