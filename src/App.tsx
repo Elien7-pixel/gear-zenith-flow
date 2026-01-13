@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
+import { TestModeProvider } from "@/hooks/useTestMode";
 import Dashboard from "./pages/Dashboard";
 import Auth from "./pages/Auth";
 import BookGear from "./pages/BookGear";
@@ -18,25 +19,27 @@ const queryClient = new QueryClient();
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
-      <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/auth" element={<Auth />} />
-            <Route path="/book" element={<BookGear />} />
-            <Route path="/approvals" element={<Approvals />} />
-            <Route path="/needs-confirmation" element={<NeedsConfirmation />} />
-            <Route path="/past-bookings" element={<PastBookings />} />
-            <Route path="/calendar" element={<CalendarPage />} />
-            <Route path="/all-bookings" element={<PastBookings />} />
-            <Route path="/gear" element={<Dashboard />} />
-            <Route path="/analytics" element={<Dashboard />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </BrowserRouter>
-      </TooltipProvider>
+      <TestModeProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner />
+          <BrowserRouter>
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/auth" element={<Auth />} />
+              <Route path="/book" element={<BookGear />} />
+              <Route path="/approvals" element={<Approvals />} />
+              <Route path="/needs-confirmation" element={<NeedsConfirmation />} />
+              <Route path="/past-bookings" element={<PastBookings />} />
+              <Route path="/calendar" element={<CalendarPage />} />
+              <Route path="/all-bookings" element={<PastBookings />} />
+              <Route path="/gear" element={<Dashboard />} />
+              <Route path="/analytics" element={<Dashboard />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </BrowserRouter>
+        </TooltipProvider>
+      </TestModeProvider>
     </AuthProvider>
   </QueryClientProvider>
 );

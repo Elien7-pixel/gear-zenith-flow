@@ -5,11 +5,16 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useBookings } from '@/hooks/useBookings';
 import { BookingCard } from '@/components/booking/BookingCard';
-import { Loader2, Plus, ClipboardCheck, Calendar, Package } from 'lucide-react';
+import { Loader2, Plus, ClipboardCheck, Calendar, Package, FlaskConical } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useTestMode } from '@/hooks/useTestMode';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 
 export default function Dashboard() {
   const { user, role, loading } = useAuth();
+  const { testMode, toggleTestMode } = useTestMode();
   const { data: recentBookings = [], isLoading } = useBookings();
 
   if (loading) {
@@ -90,7 +95,17 @@ export default function Dashboard() {
         );
       case 'admin':
         return (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            {testMode && (
+              <Link to="/book">
+                <Card className="hover:bg-secondary/50 transition-colors cursor-pointer h-full border-dashed border-2">
+                  <CardContent className="pt-6 text-center">
+                    <FlaskConical className="h-8 w-8 mx-auto mb-2 text-primary" />
+                    <p className="font-medium">Test Booking</p>
+                  </CardContent>
+                </Card>
+              </Link>
+            )}
             <Link to="/all-bookings">
               <Card className="hover:bg-secondary/50 transition-colors cursor-pointer h-full">
                 <CardContent className="pt-6 text-center">
@@ -123,10 +138,52 @@ export default function Dashboard() {
   return (
     <DashboardLayout>
       <div className="space-y-8">
-        <div>
-          <h1 className="text-3xl font-bold">Welcome back</h1>
-          <p className="text-muted-foreground mt-1">{getRoleTitle()} Dashboard</p>
+        <div className="flex items-start justify-between">
+          <div>
+            <h1 className="text-3xl font-bold">Welcome back</h1>
+            <p className="text-muted-foreground mt-1">{getRoleTitle()} Dashboard</p>
+          </div>
+          
+          {role === 'admin' && (
+            <Card className="p-4">
+              <div className="flex items-center gap-3">
+                <FlaskConical className={`h-5 w-5 ${testMode ? 'text-primary' : 'text-muted-foreground'}`} />
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="test-mode"
+                    checked={testMode}
+                    onCheckedChange={toggleTestMode}
+                  />
+                  <Label htmlFor="test-mode" className="cursor-pointer">
+                    Test Mode
+                  </Label>
+                </div>
+                {testMode && (
+                  <Badge variant="outline" className="text-xs">Active</Badge>
+                )}
+              </div>
+              {testMode && (
+                <p className="text-xs text-muted-foreground mt-2">
+                  Bookings can skip Account Manager approval
+                </p>
+              )}
+            </Card>
+          )}
         </div>
+
+        {testMode && (
+          <Card className="border-dashed border-2 bg-secondary/20">
+            <CardContent className="py-4 flex items-center gap-3">
+              <FlaskConical className="h-5 w-5 text-primary" />
+              <div>
+                <p className="font-medium text-sm">Test Mode Enabled</p>
+                <p className="text-xs text-muted-foreground">
+                  Account Manager selection is optional. Bookings will skip to "Needs Confirmation" status.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         <div>
           <h2 className="text-lg font-semibold mb-4">Quick Actions</h2>

@@ -4,7 +4,7 @@ import { Booking, BookingItem, GearSelection, VAT_RATE, BookingStatus } from '@/
 import { useAuth } from './useAuth';
 
 interface CreateBookingData {
-  account_manager_id: string;
+  account_manager_id: string | null;
   client: string;
   shoot_name: string;
   track_number: string;
@@ -86,12 +86,16 @@ export function useCreateBooking() {
       const totalExVat = totalIncVat / (1 + VAT_RATE);
       const vatAmount = totalIncVat - totalExVat;
 
+      // In test mode without account manager, auto-approve to needs_confirmation
+      const isTestMode = !data.account_manager_id;
+      const initialStatus = isTestMode ? 'needs_confirmation' : 'pending_approval';
+
       // Create booking
       const { data: booking, error } = await supabase
         .from('bookings')
         .insert({
           creator_id: user.id,
-          account_manager_id: data.account_manager_id,
+          account_manager_id: data.account_manager_id || user.id, // Use self as fallback in test mode
           client: data.client,
           shoot_name: data.shoot_name,
           track_number: data.track_number,
@@ -100,7 +104,7 @@ export function useCreateBooking() {
           total_ex_vat: totalExVat,
           vat_amount: vatAmount,
           total_inc_vat: totalIncVat,
-          status: 'pending_approval',
+          status: initialStatus,
         })
         .select()
         .single();

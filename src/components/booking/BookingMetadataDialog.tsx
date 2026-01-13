@@ -7,14 +7,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useAccountManagers } from '@/hooks/useBookings';
 import { DurationType, Profile } from '@/types/database';
-import { CalendarIcon } from 'lucide-react';
+import { CalendarIcon, FlaskConical } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { useTestMode } from '@/hooks/useTestMode';
+import { Badge } from '@/components/ui/badge';
 
 export interface BookingMetadata {
-  account_manager_id: string;
+  account_manager_id: string | null;
   client: string;
   shoot_name: string;
   track_number: string;
@@ -30,6 +32,7 @@ interface BookingMetadataDialogProps {
 
 export function BookingMetadataDialog({ open, onOpenChange, onSubmit }: BookingMetadataDialogProps) {
   const { data: accountManagers = [] } = useAccountManagers();
+  const { testMode } = useTestMode();
   const [formData, setFormData] = useState<Partial<BookingMetadata>>({
     shoot_duration: 'full_day',
   });
@@ -37,7 +40,7 @@ export function BookingMetadataDialog({ open, onOpenChange, onSubmit }: BookingM
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
-    if (!formData.account_manager_id) newErrors.account_manager_id = 'Required';
+    if (!testMode && !formData.account_manager_id) newErrors.account_manager_id = 'Required';
     if (!formData.client?.trim()) newErrors.client = 'Required';
     if (!formData.shoot_name?.trim()) newErrors.shoot_name = 'Required';
     if (!formData.track_number?.trim()) newErrors.track_number = 'Required';
@@ -46,6 +49,10 @@ export function BookingMetadataDialog({ open, onOpenChange, onSubmit }: BookingM
   };
 
   const handleSubmit = () => {
+    // In test mode, set account_manager_id to null if not selected or if "test-skip" was chosen
+    if (testMode && (!formData.account_manager_id || formData.account_manager_id === 'test-skip')) {
+      formData.account_manager_id = null;
+    }
     if (validate()) {
       onSubmit(formData as BookingMetadata);
     }
@@ -55,20 +62,33 @@ export function BookingMetadataDialog({ open, onOpenChange, onSubmit }: BookingM
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
-          <DialogTitle>Booking Details</DialogTitle>
+          <div className="flex items-center gap-2">
+            <DialogTitle>Booking Details</DialogTitle>
+            {testMode && (
+              <Badge variant="outline" className="text-xs">
+                <FlaskConical className="h-3 w-3 mr-1" />
+                Test Mode
+              </Badge>
+            )}
+          </div>
         </DialogHeader>
         
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label>Account Manager *</Label>
+            <Label>Account Manager {!testMode && '*'}</Label>
             <Select
-              value={formData.account_manager_id}
+              value={formData.account_manager_id || ''}
               onValueChange={(value) => setFormData({ ...formData, account_manager_id: value })}
             >
               <SelectTrigger className={errors.account_manager_id ? 'border-destructive' : ''}>
-                <SelectValue placeholder="Select account manager" />
+                <SelectValue placeholder={testMode ? "Optional in test mode" : "Select account manager"} />
               </SelectTrigger>
               <SelectContent>
+                {testMode && (
+                  <SelectItem value="test-skip">
+                    <span className="text-muted-foreground">Skip (Test Mode)</span>
+                  </SelectItem>
+                )}
                 {accountManagers.map((manager: Profile) => (
                   <SelectItem key={manager.user_id} value={manager.user_id}>
                     {manager.full_name || manager.email}
