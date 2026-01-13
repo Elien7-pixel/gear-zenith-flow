@@ -69,6 +69,15 @@ export function AuthForm() {
     setIsLoading(false);
 
     if (error) {
+      // Handle "User already registered" gracefully
+      const msg = error.message?.toLowerCase() ?? '';
+      if (msg.includes('already registered') || msg.includes('already been registered')) {
+        toast.error('This email already has an account. Please sign in.');
+        // Pre-fill email and switch to sign-in form
+        signInForm.setValue('email', data.email);
+        setIsSignUp(false);
+        return;
+      }
       toast.error(error.message);
     } else {
       toast.success('Account created successfully!');
