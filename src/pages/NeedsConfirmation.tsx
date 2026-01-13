@@ -6,18 +6,23 @@ import { useBookings } from '@/hooks/useBookings';
 import { BookingCard } from '@/components/booking/BookingCard';
 import { ConfirmDateDialog } from '@/components/booking/ConfirmDateDialog';
 import { EditBookingDialog } from '@/components/booking/EditBookingDialog';
+import { BookingDetailsDialog } from '@/components/booking/BookingDetailsDialog';
 import { Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 
 export default function NeedsConfirmation() {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const { data: bookings = [], isLoading } = useBookings('needs_confirmation');
   const [selectedBooking, setSelectedBooking] = useState<string | null>(null);
   const [editingBookingId, setEditingBookingId] = useState<string | null>(null);
+  const [viewingBookingId, setViewingBookingId] = useState<string | null>(null);
 
   if (!user) {
     return <Navigate to="/auth" replace />;
   }
+
+  // Content Creators can confirm dates, others can just view
+  const isContentCreator = role === 'content_creator';
 
   return (
     <DashboardLayout>
@@ -43,17 +48,25 @@ export default function NeedsConfirmation() {
               <BookingCard
                 key={booking.id}
                 booking={booking}
-                onClick={() => setSelectedBooking(booking.id)}
+                onClick={() => isContentCreator ? setSelectedBooking(booking.id) : setViewingBookingId(booking.id)}
                 onEdit={() => setEditingBookingId(booking.id)}
               />
             ))}
           </div>
         )}
 
+        {/* Content Creator can confirm dates */}
         <ConfirmDateDialog
           bookingId={selectedBooking}
           open={!!selectedBooking}
           onOpenChange={(open) => !open && setSelectedBooking(null)}
+        />
+
+        {/* View booking details for non-CC roles */}
+        <BookingDetailsDialog
+          bookingId={viewingBookingId}
+          open={!!viewingBookingId}
+          onOpenChange={(open) => !open && setViewingBookingId(null)}
         />
 
         <EditBookingDialog

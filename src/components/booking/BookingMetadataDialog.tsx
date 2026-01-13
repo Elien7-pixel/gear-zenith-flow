@@ -156,7 +156,7 @@ export function BookingMetadataDialog({ open, onOpenChange, onSubmit }: BookingM
             <Input
               value={formData.track_number || ''}
               onChange={(e) => setFormData({ ...formData, track_number: e.target.value })}
-              placeholder="Track number"
+              placeholder="Enter job bag number"
               className={errors.track_number ? 'border-destructive' : ''}
             />
             {errors.track_number && <p className="text-sm text-destructive">{errors.track_number}</p>}
@@ -201,7 +201,7 @@ export function BookingMetadataDialog({ open, onOpenChange, onSubmit }: BookingM
               </div>
               <div className="flex items-center space-x-2">
                 <RadioGroupItem value="full_day" id="full_day" />
-                <Label htmlFor="full_day" className="cursor-pointer">Full Day (4 hours)</Label>
+                <Label htmlFor="full_day" className="cursor-pointer">Full Day (6 hours)</Label>
               </div>
             </RadioGroup>
           </div>
