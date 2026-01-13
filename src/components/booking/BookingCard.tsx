@@ -15,14 +15,14 @@ interface BookingCardProps {
   onEdit?: () => void;
 }
 
-const statusConfig: Record<BookingStatus, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
-  pending_approval: { label: 'Pending Approval', variant: 'secondary' },
-  approved: { label: 'Approved', variant: 'default' },
-  declined: { label: 'Declined', variant: 'destructive' },
-  needs_confirmation: { label: 'Needs Date', variant: 'outline' },
-  confirmed: { label: 'Confirmed', variant: 'default' },
-  completed: { label: 'Completed', variant: 'secondary' },
-  cancelled: { label: 'Cancelled', variant: 'destructive' },
+const statusConfig: Record<BookingStatus, { label: string; variant: 'pending' | 'approved' | 'declined' | 'needsDate' | 'confirmed' | 'completed' | 'secondary' }> = {
+  pending_approval: { label: 'Pending Approval', variant: 'pending' },
+  approved: { label: 'Approved', variant: 'approved' },
+  declined: { label: 'Declined', variant: 'declined' },
+  needs_confirmation: { label: 'Needs Date', variant: 'needsDate' },
+  confirmed: { label: 'Confirmed', variant: 'confirmed' },
+  completed: { label: 'Completed', variant: 'completed' },
+  cancelled: { label: 'Cancelled', variant: 'declined' },
 };
 
 export function BookingCard({ booking, onClick, showCreator, onEdit }: BookingCardProps) {
@@ -38,8 +38,6 @@ export function BookingCard({ booking, onClick, showCreator, onEdit }: BookingCa
       toast.error('Could not open booking (missing id)');
       return;
     }
-    console.log('[BOOKING_CARD_CLICK]', { bookingId: resolvedBookingId, booking });
-    toast.success('Opening booking…');
     onClick(String(resolvedBookingId));
   };
 
@@ -63,13 +61,15 @@ export function BookingCard({ booking, onClick, showCreator, onEdit }: BookingCa
     <Card 
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
-      className={`transition-all pointer-events-auto ${onClick ? 'cursor-pointer hover:shadow-md hover:bg-secondary/20' : ''}`}
+      className={`card-hover group ${onClick ? 'cursor-pointer hover:border-primary/30' : ''}`}
       onClick={onClick ? handleClick : undefined}
       onKeyDown={onClick ? handleKeyDown : undefined}
     >
-      <CardHeader className="pb-2">
+      <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2">
-          <CardTitle className="text-base font-medium flex-1">{booking.shoot_name}</CardTitle>
+          <CardTitle className="text-base font-semibold flex-1 group-hover:text-primary transition-colors">
+            {booking.shoot_name}
+          </CardTitle>
           <div className="flex items-center gap-2">
             <Badge variant={status.variant}>{status.label}</Badge>
             {onEdit && (
@@ -79,21 +79,21 @@ export function BookingCard({ booking, onClick, showCreator, onEdit }: BookingCa
         </div>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-2 gap-2 text-sm">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Building className="h-4 w-4" />
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          <div className="flex items-center gap-2.5 text-muted-foreground">
+            <Building className="h-4 w-4 text-muted-foreground/70" />
             <span className="truncate">{booking.client}</span>
           </div>
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Hash className="h-4 w-4" />
+          <div className="flex items-center gap-2.5 text-muted-foreground">
+            <Hash className="h-4 w-4 text-muted-foreground/70" />
             <span className="truncate">{booking.track_number}</span>
           </div>
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Film className="h-4 w-4" />
-            <span>{booking.shoot_duration === 'full_day' ? 'Full Day (6 hrs)' : 'Half Day (3 hrs)'}</span>
+          <div className="flex items-center gap-2.5 text-muted-foreground">
+            <Film className="h-4 w-4 text-muted-foreground/70" />
+            <span>{booking.shoot_duration === 'full_day' ? 'Full Day' : 'Half Day'}</span>
           </div>
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Calendar className="h-4 w-4" />
+          <div className="flex items-center gap-2.5 text-muted-foreground">
+            <Calendar className="h-4 w-4 text-muted-foreground/70" />
             <span>
               {booking.shoot_date 
                 ? format(new Date(booking.shoot_date), 'MMM d, yyyy')
@@ -103,12 +103,13 @@ export function BookingCard({ booking, onClick, showCreator, onEdit }: BookingCa
         </div>
         
         {showPrice && booking.total_inc_vat && (
-          <div className="mt-3 pt-3 border-t border-border text-sm font-medium">
-            Total: R{booking.total_inc_vat.toFixed(2)}
+          <div className="mt-4 pt-4 border-t border-border/50 flex justify-between items-center">
+            <span className="text-sm text-muted-foreground">Total</span>
+            <span className="text-sm font-semibold text-primary">R{booking.total_inc_vat.toFixed(2)}</span>
           </div>
         )}
         
-        <div className={`${showPrice && booking.total_inc_vat ? 'mt-2' : 'mt-3 pt-3 border-t border-border'} text-xs text-muted-foreground`}>
+        <div className={`${showPrice && booking.total_inc_vat ? 'mt-3' : 'mt-4 pt-4 border-t border-border/50'} text-xs text-muted-foreground/70`}>
           Created {format(new Date(booking.created_at), 'MMM d, yyyy')}
         </div>
       </CardContent>
