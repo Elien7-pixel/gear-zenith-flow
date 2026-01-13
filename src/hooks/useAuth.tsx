@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { AppRole } from '@/types/database';
@@ -7,29 +7,52 @@ interface AuthContextType {
   user: User | null;
   session: Session | null;
   role: AppRole | null;
+  /** True once initial supabase.auth.getSession() has completed at least once. */
+  isAuthReady: boolean;
+  /** Backwards-compatible alias for existing pages. */
   loading: boolean;
-  signUp: (email: string, password: string, fullName: string, role: AppRole) => Promise<{ error: Error | null }>;
+  signUp: (
+    email: string,
+    password: string,
+    fullName: string,
+    role: AppRole
+  ) => Promise<{ error: Error | null }>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const dashboardPathForRole = (role: AppRole) => {
+  switch (role) {
+    case 'admin':
+      return '/dashboard/admin';
+    case 'account_manager':
+      return '/dashboard/account-manager';
+    case 'content_creator':
+    default:
+      return '/dashboard/content-creator';
+  }
+};
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [role, setRole] = useState<AppRole | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [isAuthReady, setIsAuthReady] = useState(false);
+  const [roleLoading, setRoleLoading] = useState(false);
 
   const fetchUserRole = async (userId: string) => {
-    // Prefer the most recent role if duplicates exist
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('user_roles')
       .select('role')
       .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(1)
       .maybeSingle();
+
+    if (error) {
+      setRole(null);
+      return null;
+    }
 
     if (data?.role) {
       setRole(data.role as AppRole);
@@ -40,16 +63,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return null;
   };
 
-  const getNameFallback = (u: User) => {
-    const meta = (u.user_metadata ?? {}) as Record<string, unknown>;
-    const fullNameFromMeta = (meta.full_name ?? meta.fullName) as string | undefined;
-    if (fullNameFromMeta?.trim()) return fullNameFromMeta.trim();
-    if (u.email?.includes('@')) return u.email.split('@')[0];
-    return 'User';
+  const getFirstNameFromFullName = (fullName: string) => {
+    const name = fullName.trim();
+    if (!name) return undefined;
+    const first = name.split(/\s+/)[0];
+    return first || undefined;
   };
 
   const provisionUser = async (
-    params: { fullName?: string; firstName?: string; role?: AppRole },
+    params: { fullName?: string; firstName?: string; role: AppRole },
     accessToken?: string
   ) => {
     const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
@@ -63,18 +85,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     if (error) throw error;
-    return data as { effectiveRole?: AppRole };
+    return data as { ok?: boolean; effectiveRole?: AppRole };
   };
 
   const ensureUserProvisioned = async (u: User) => {
-    // Check profile exists
+    // Check if profile exists
     const { data: profile } = await supabase
       .from('profiles')
       .select('user_id, first_name, full_name')
       .eq('user_id', u.id)
       .maybeSingle();
 
-    // Check role exists
+    // Always try to read role (canonical source)
     const currentRole = await fetchUserRole(u.id);
 
     const isMissingProfile = !profile;
@@ -82,44 +104,81 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (!isMissingProfile && !isMissingRole) return;
 
+    const fallbackFullName = profile?.full_name?.trim()
+      ? profile.full_name
+      : (u.email?.split('@')[0] ? u.email.split('@')[0] : 'User');
+
+    const fullName = profile?.full_name ?? fallbackFullName;
+    const firstName = profile?.first_name ?? getFirstNameFromFullName(fullName ?? '') ?? undefined;
+
+    const accessToken = (await supabase.auth.getSession()).data.session?.access_token;
+
+    // If role is missing, default to content_creator (safe default)
+    const desiredRole: AppRole = (currentRole ?? 'content_creator') as AppRole;
+
     await provisionUser(
       {
-        fullName: profile?.full_name ?? getNameFallback(u),
-        firstName: profile?.first_name ?? undefined,
-        role: currentRole ?? 'content_creator',
+        fullName,
+        firstName,
+        role: desiredRole,
       },
-      (await supabase.auth.getSession()).data.session?.access_token
+      accessToken
     );
 
     // Refresh role after provisioning
     await fetchUserRole(u.id);
   };
 
+  const startPostAuthWork = (u: User) => {
+    setRoleLoading(true);
+    setTimeout(() => {
+      void (async () => {
+        try {
+          await ensureUserProvisioned(u);
+        } catch {
+          // Keep UI stable; provisioning failures are surfaced during signup.
+          // For login, we just fall back to role fetch.
+          await fetchUserRole(u.id);
+        } finally {
+          setRoleLoading(false);
+        }
+      })();
+    }, 0);
+  };
+
   useEffect(() => {
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      // Only synchronous state updates here
+      setSession(nextSession);
+      setUser(nextSession?.user ?? null);
 
-      if (session?.user) {
-        setTimeout(() => {
-          void ensureUserProvisioned(session.user);
-        }, 0);
+      if (nextSession?.user) {
+        startPostAuthWork(nextSession.user);
       } else {
         setRole(null);
+        setRoleLoading(false);
       }
-      setLoading(false);
+
+      setIsAuthReady(true);
     });
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        void ensureUserProvisioned(session.user);
-      }
-      setLoading(false);
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data: { session: initialSession } }) => {
+        setSession(initialSession);
+        setUser(initialSession?.user ?? null);
+
+        if (initialSession?.user) {
+          startPostAuthWork(initialSession.user);
+        } else {
+          setRole(null);
+        }
+      })
+      .finally(() => {
+        setIsAuthReady(true);
+      });
 
     return () => subscription.unsubscribe();
   }, []);
@@ -132,35 +191,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password,
       options: {
         emailRedirectTo: redirectUrl,
-        data: {
-          full_name: fullName,
-        },
       },
     });
 
-    if (error) {
-      return { error };
-    }
+    if (error) return { error };
 
-    // Deterministic provisioning: explicitly write profiles + user_roles via backend function
-    // (Do not rely on auth metadata triggers.)
     const accessToken = data.session?.access_token;
-    try {
-      await provisionUser({ fullName, role: selectedRole }, accessToken);
-      setRole(selectedRole);
-    } catch {
-      return { error: new Error('Failed to provision user records') };
+    const createdUserId = data.session?.user?.id;
+
+    if (!accessToken || !createdUserId) {
+      // Should not happen in this environment; keep message actionable.
+      return { error: new Error('Signup succeeded but session was not created. Please sign in.') };
     }
 
-    return { error: null };
+    try {
+      await provisionUser(
+        {
+          fullName,
+          firstName: getFirstNameFromFullName(fullName),
+          role: selectedRole,
+        },
+        accessToken
+      );
+
+      // Role should now exist; refresh
+      await fetchUserRole(createdUserId);
+      return { error: null };
+    } catch {
+      // provision-user edge function performs rollback deletion of the auth user.
+      // Make sure client session is cleared.
+      await supabase.auth.signOut();
+      setRole(null);
+      return { error: new Error('Account created but setup failed. Please try again or contact admin.') };
+    }
   };
 
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
     return { error };
   };
 
@@ -169,8 +236,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRole(null);
   };
 
+  const loading = useMemo(() => {
+    // Global guard: app should not redirect until auth is ready AND role resolved for logged-in users.
+    if (!isAuthReady) return true;
+    if (user && (roleLoading || !role)) return true;
+    return false;
+  }, [isAuthReady, roleLoading, role, user]);
+
   return (
-    <AuthContext.Provider value={{ user, session, role, loading, signUp, signIn, signOut }}>
+    <AuthContext.Provider value={{ user, session, role, isAuthReady, loading, signUp, signIn, signOut }}>
       {children}
     </AuthContext.Provider>
   );
@@ -183,3 +257,5 @@ export function useAuth() {
   }
   return context;
 }
+
+export { dashboardPathForRole };

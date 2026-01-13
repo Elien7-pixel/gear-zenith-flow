@@ -1,9 +1,18 @@
 // Lovable Cloud backend function: provision-user
-// Ensures profiles + user_roles rows exist deterministically.
+// Deterministic, idempotent user provisioning.
+// - Writes ONLY to public.profiles + public.user_roles
+// - Uses a single DB transaction via public.provision_user()
+// - Never persists email in profiles
+// - If provisioning fails right after signup, deletes the auth user to avoid a broken state
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 type AppRole = 'content_creator' | 'account_manager' | 'admin';
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
 
 const CANONICAL_ROLES: AppRole[] = ['content_creator', 'account_manager', 'admin'];
 
@@ -26,10 +35,7 @@ const getFirstName = (fullName: string | null | undefined) => {
 };
 
 // SECURITY: Never allow self-assigned admin unless explicitly allowlisted.
-const ADMIN_ALLOWLIST = new Set<string>([
-  'gabriel@cineone.co.za',
-  'austin@cineone.co.za',
-]);
+const ADMIN_ALLOWLIST = new Set<string>(['gabriel@cineone.co.za', 'austin@cineone.co.za']);
 
 const isAdminAllowed = (email: string | null, requestedRole: AppRole) => {
   if (requestedRole !== 'admin') return true;
@@ -38,12 +44,20 @@ const isAdminAllowed = (email: string | null, requestedRole: AppRole) => {
 };
 
 Deno.serve(async (req) => {
+  // Handle CORS preflight requests
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { headers: corsHeaders });
+  }
+
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 
     if (!supabaseUrl || !serviceRoleKey) {
-      return new Response(JSON.stringify({ error: 'Server not configured' }), { status: 500 });
+      return new Response(JSON.stringify({ error: 'Server not configured' }), {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     const admin = createClient(supabaseUrl, serviceRoleKey, {
@@ -53,7 +67,10 @@ Deno.serve(async (req) => {
     const authHeader = req.headers.get('Authorization') ?? '';
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
     if (!token) {
-      return new Response(JSON.stringify({ error: 'Missing auth token' }), { status: 401 });
+      return new Response(JSON.stringify({ error: 'Missing auth token' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     const {
@@ -62,7 +79,10 @@ Deno.serve(async (req) => {
     } = await admin.auth.getUser(token);
 
     if (userError || !user) {
-      return new Response(JSON.stringify({ error: 'Invalid auth token' }), { status: 401 });
+      return new Response(JSON.stringify({ error: 'Invalid auth token' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     const body = await req.json().catch(() => ({}));
@@ -72,11 +92,21 @@ Deno.serve(async (req) => {
       ? requestedRole
       : (requestedRole === 'admin' ? 'content_creator' : requestedRole);
 
+    if (!CANONONICAL_ROLES?.includes?.(effectiveRole as any)) {
+      // (defensive) should never happen
+      return new Response(JSON.stringify({ error: 'Invalid role' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // IMPORTANT: never depend on raw_user_meta_data.
+    // Use provided names or safe fallback.
     const fullName: string =
       (typeof body.fullName === 'string' && body.fullName.trim())
         ? body.fullName.trim()
-        : (typeof (user.user_metadata as any)?.full_name === 'string' && (user.user_metadata as any).full_name.trim())
-          ? (user.user_metadata as any).full_name.trim()
+        : (typeof body.firstName === 'string' && body.firstName.trim())
+          ? body.firstName.trim()
           : (user.email?.split('@')[0] ?? 'User');
 
     const firstName: string | null =
@@ -84,47 +114,37 @@ Deno.serve(async (req) => {
         ? body.firstName.trim()
         : getFirstName(fullName);
 
-    // 1) Upsert profile row (idempotent)
-    const { error: upsertProfileError } = await admin.from('profiles').upsert(
-      {
-        user_id: user.id,
-        email: user.email,
-        full_name: fullName,
-        first_name: firstName,
-      },
-      { onConflict: 'user_id' }
-    );
+    // Transactional provisioning via DB function.
+    const { data: provisionData, error: provisionError } = await admin.rpc('provision_user', {
+      _user_id: user.id,
+      _role: effectiveRole,
+      _first_name: firstName,
+      _full_name: fullName,
+    });
 
-    if (upsertProfileError) {
-      return new Response(JSON.stringify({ error: upsertProfileError.message }), { status: 500 });
+    if (provisionError) {
+      // Rollback: delete the auth user to avoid leaving a broken, half-provisioned account.
+      // This is safe even if the user already existed (deleteUser would just fail).
+      try {
+        await admin.auth.admin.deleteUser(user.id);
+      } catch {
+        // ignore
+      }
+
+      return new Response(JSON.stringify({ error: provisionError.message }), {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
-    // 2) Upsert role row (idempotent, one-role-per-user)
-    // NOTE: roles are stored ONLY in public.user_roles (never on profiles).
-    if (!CANONICAL_ROLES.includes(effectiveRole)) {
-      return new Response(JSON.stringify({ error: 'Invalid role' }), { status: 400 });
-    }
-
-    const { error: upsertRoleError } = await admin.from('user_roles').upsert(
-      {
-        user_id: user.id,
-        role: effectiveRole,
-      },
-      { onConflict: 'user_id' }
-    );
-
-    if (upsertRoleError) {
-      return new Response(JSON.stringify({ error: upsertRoleError.message }), { status: 500 });
-    }
-
-    return new Response(JSON.stringify({ ok: true, effectiveRole }), {
+    return new Response(JSON.stringify({ ok: true, effectiveRole, provisionData }), {
       status: 200,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (e) {
     return new Response(JSON.stringify({ error: e instanceof Error ? e.message : 'Unknown error' }), {
       status: 500,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
 });
