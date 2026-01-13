@@ -1,11 +1,12 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useBookingWithDetails } from '@/hooks/useBookings';
 import { usePriceVisibility } from '@/hooks/usePriceVisibility';
 import { BookingStatus, VAT_RATE } from '@/types/database';
 import { format } from 'date-fns';
-import { Loader2, Calendar, User, Building, Film, Hash, Clock, Package } from 'lucide-react';
+import { Loader2, Calendar, User, Building, Hash, Clock, Package, AlertTriangle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -27,10 +28,45 @@ const statusConfig: Record<BookingStatus, { label: string; variant: 'default' | 
 };
 
 export function BookingDetailsDialog({ bookingId, open, onOpenChange, context = 'default' }: BookingDetailsDialogProps) {
-  const { data: booking, isLoading } = useBookingWithDetails(bookingId || '');
+  const { data: booking, isLoading, error } = useBookingWithDetails(bookingId || '');
   const { showPrice } = usePriceVisibility(context);
   const [creatorName, setCreatorName] = useState<string>('');
   const [accountManagerName, setAccountManagerName] = useState<string>('');
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const getReadableError = (err: unknown): string => {
+    if (!err) return 'Unknown error';
+    if (typeof err === 'string') return err;
+    if (err instanceof Error) return err.message;
+    const anyErr = err as any;
+    return anyErr?.message || anyErr?.error_description || anyErr?.hint || JSON.stringify(anyErr);
+  };
+
+  // Diagnostics: open event
+  useEffect(() => {
+    if (open && bookingId) {
+      console.log('[OPEN_BOOKING_DETAILS]', bookingId);
+    }
+  }, [open, bookingId]);
+
+  // Diagnostics + visible errors
+  useEffect(() => {
+    if (!open || !bookingId) return;
+
+    if (error) {
+      console.error('[FETCH_BOOKING_ERROR]', error);
+      setLoadError(getReadableError(error));
+      return;
+    }
+
+    setLoadError(null);
+  }, [open, bookingId, error]);
+
+  useEffect(() => {
+    if (open && bookingId && booking) {
+      console.log('[FETCH_BOOKING_SUCCESS]', booking);
+    }
+  }, [open, bookingId, booking]);
 
   useEffect(() => {
     async function fetchNames() {
@@ -66,13 +102,71 @@ export function BookingDetailsDialog({ bookingId, open, onOpenChange, context = 
     }
   }, [booking, open]);
 
-  if (!bookingId || isLoading || !booking) {
+  // Always open the modal when requested, even if fetch fails
+  if (!bookingId) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent>
+          <Alert>
+            <AlertDescription>No booking selected.</AlertDescription>
+          </Alert>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  if (isLoading) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent>
           <div className="flex items-center justify-center py-8">
             <Loader2 className="h-6 w-6 animate-spin" />
           </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="sm:max-w-[550px]">
+          <DialogHeader>
+            <DialogTitle>Booking Details</DialogTitle>
+          </DialogHeader>
+          <Alert variant="destructive">
+            <AlertTriangle className="h-4 w-4" />
+            <div>
+              <AlertTitle>Could not load booking</AlertTitle>
+              <AlertDescription>
+                <p>{loadError}</p>
+                <p className="mt-2">You may not have permission to view this booking.</p>
+                <p className="mt-2 text-xs text-muted-foreground">Booking ID: {bookingId}</p>
+              </AlertDescription>
+            </div>
+          </Alert>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  if (!booking) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="sm:max-w-[550px]">
+          <DialogHeader>
+            <DialogTitle>Booking Details</DialogTitle>
+          </DialogHeader>
+          <Alert variant="destructive">
+            <AlertTriangle className="h-4 w-4" />
+            <div>
+              <AlertTitle>Booking not found</AlertTitle>
+              <AlertDescription>
+                <p>This booking could not be found, or you do not have permission to view it.</p>
+                <p className="mt-2 text-xs text-muted-foreground">Booking ID: {bookingId}</p>
+              </AlertDescription>
+            </div>
+          </Alert>
         </DialogContent>
       </Dialog>
     );
