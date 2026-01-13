@@ -4,6 +4,7 @@ import { Booking, BookingStatus } from '@/types/database';
 import { Calendar, Building, Film, Hash } from 'lucide-react';
 import { format } from 'date-fns';
 import { BookingActions } from './BookingActions';
+import { usePriceVisibility } from '@/hooks/usePriceVisibility';
 
 interface BookingCardProps {
   booking: Booking;
@@ -16,7 +17,7 @@ const statusConfig: Record<BookingStatus, { label: string; variant: 'default' | 
   pending_approval: { label: 'Pending Approval', variant: 'secondary' },
   approved: { label: 'Approved', variant: 'default' },
   declined: { label: 'Declined', variant: 'destructive' },
-  needs_confirmation: { label: 'Needs Confirmation', variant: 'outline' },
+  needs_confirmation: { label: 'Needs Date', variant: 'outline' },
   confirmed: { label: 'Confirmed', variant: 'default' },
   completed: { label: 'Completed', variant: 'secondary' },
   cancelled: { label: 'Cancelled', variant: 'destructive' },
@@ -24,6 +25,7 @@ const statusConfig: Record<BookingStatus, { label: string; variant: 'default' | 
 
 export function BookingCard({ booking, onClick, showCreator, onEdit }: BookingCardProps) {
   const status = statusConfig[booking.status];
+  const { showPrice } = usePriceVisibility();
 
   return (
     <Card 
@@ -65,7 +67,13 @@ export function BookingCard({ booking, onClick, showCreator, onEdit }: BookingCa
           </div>
         </div>
         
-        <div className="mt-3 pt-3 border-t border-border text-xs text-muted-foreground">
+        {showPrice && booking.total_inc_vat && (
+          <div className="mt-3 pt-3 border-t border-border text-sm font-medium">
+            Total: R{booking.total_inc_vat.toFixed(2)}
+          </div>
+        )}
+        
+        <div className={`${showPrice && booking.total_inc_vat ? 'mt-2' : 'mt-3 pt-3 border-t border-border'} text-xs text-muted-foreground`}>
           Created {format(new Date(booking.created_at), 'MMM d, yyyy')}
         </div>
       </CardContent>

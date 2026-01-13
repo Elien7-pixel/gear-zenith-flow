@@ -152,7 +152,7 @@ export function BookingMetadataDialog({ open, onOpenChange, onSubmit }: BookingM
           </div>
 
           <div className="space-y-2">
-            <Label>Track Number (Monday.com) *</Label>
+            <Label>Job Bag *</Label>
             <Input
               value={formData.track_number || ''}
               onChange={(e) => setFormData({ ...formData, track_number: e.target.value })}

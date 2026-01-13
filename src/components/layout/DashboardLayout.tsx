@@ -9,23 +9,24 @@ interface DashboardLayoutProps {
 const contentCreatorNav = [
   { label: 'Home', href: '/' },
   { label: 'Book Gear', href: '/book' },
-  { label: 'Needs Confirmation', href: '/needs-confirmation' },
-  { label: 'Past Bookings', href: '/past-bookings' },
+  { label: 'Needs Date', href: '/needs-confirmation' },
+  { label: 'Approved Bookings', href: '/past-bookings' },
   { label: 'Calendar', href: '/calendar' },
 ];
 
 const accountManagerNav = [
   { label: 'Home', href: '/' },
   { label: 'Pending Approvals', href: '/approvals' },
-  { label: 'Needs Confirmation', href: '/needs-confirmation' },
-  { label: 'Past Bookings', href: '/past-bookings' },
+  { label: 'Needs Date', href: '/needs-confirmation' },
+  { label: 'Approved Bookings', href: '/past-bookings' },
   { label: 'Calendar', href: '/calendar' },
 ];
 
 const adminNav = [
   { label: 'Home', href: '/' },
   { label: 'All Bookings', href: '/all-bookings' },
-  { label: 'Needs Confirmation', href: '/needs-confirmation' },
+  { label: 'Needs Date', href: '/needs-confirmation' },
+  { label: 'Approved Bookings', href: '/past-bookings' },
   { label: 'Calendar', href: '/calendar' },
   { label: 'Users', href: '/users' },
   { label: 'Role Debug', href: '/role-debug' },
