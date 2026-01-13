@@ -1,1 +1,7 @@
 project_id = "fnkdlyhunxdhbaljemrn"
+
+[functions.provision-user]
+verify_jwt = false
+
+[functions.admin-user-maintenance]
+verify_jwt = false

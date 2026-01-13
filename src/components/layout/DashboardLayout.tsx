@@ -27,6 +27,7 @@ const adminNav = [
   { label: 'All Bookings', href: '/all-bookings' },
   { label: 'Needs Confirmation', href: '/needs-confirmation' },
   { label: 'Calendar', href: '/calendar' },
+  { label: 'Users', href: '/users' },
   { label: 'Role Debug', href: '/role-debug' },
   { label: 'Gear Management', href: '/gear' },
   { label: 'Analytics', href: '/analytics' },
