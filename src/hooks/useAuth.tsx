@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { AppRole } from '@/types/database';
@@ -42,7 +42,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [roleLoading, setRoleLoading] = useState(false);
 
-  const fetchUserRole = async (userId: string) => {
+  // Flag to prevent ensureUserProvisioned from running with defaults during signup
+  const signupInProgressRef = useRef(false);
+
+  const fetchUserRole = async (userId: string): Promise<AppRole | null> => {
     const { data, error } = await supabase
       .from('user_roles')
       .select('role')
@@ -50,13 +53,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .maybeSingle();
 
     if (error) {
+      console.error('[useAuth] fetchUserRole error:', error.message);
       setRole(null);
       return null;
     }
 
     if (data?.role) {
-      setRole(data.role as AppRole);
-      return data.role as AppRole;
+      const r = data.role as AppRole;
+      setRole(r);
+      return r;
     }
 
     setRole(null);
@@ -75,6 +80,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     accessToken?: string
   ) => {
     const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
+    console.log('[useAuth] provisionUser called with role:', params.role);
+
     const { data, error } = await supabase.functions.invoke('provision-user', {
       body: {
         fullName: params.fullName,
@@ -84,11 +91,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       headers,
     });
 
-    if (error) throw error;
+    if (error) {
+      console.error('[useAuth] provisionUser error:', error.message);
+      throw error;
+    }
+
+    console.log('[useAuth] provisionUser response:', data);
     return data as { ok?: boolean; effectiveRole?: AppRole };
   };
 
   const ensureUserProvisioned = async (u: User) => {
+    // CRITICAL: If signup is in progress, signUp() handles provisioning with the correct role.
+    // We only need to fetch the role here - do NOT provision with default content_creator.
+    if (signupInProgressRef.current) {
+      console.log('[useAuth] ensureUserProvisioned skipped (signup in progress)');
+      // Just poll for the role to appear (signUp will create it)
+      let attempts = 0;
+      while (attempts < 10) {
+        const r = await fetchUserRole(u.id);
+        if (r) return;
+        await new Promise((res) => setTimeout(res, 200));
+        attempts++;
+      }
+      return;
+    }
+
     // Check if profile exists
     const { data: profile } = await supabase
       .from('profiles')
@@ -102,19 +129,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const isMissingProfile = !profile;
     const isMissingRole = !currentRole;
 
+    // If both exist, nothing to do
     if (!isMissingProfile && !isMissingRole) return;
 
+    // Self-heal for login case: only proceed if truly missing
     const fallbackFullName = profile?.full_name?.trim()
       ? profile.full_name
-      : (u.email?.split('@')[0] ? u.email.split('@')[0] : 'User');
+      : u.email?.split('@')[0] || 'User';
 
     const fullName = profile?.full_name ?? fallbackFullName;
     const firstName = profile?.first_name ?? getFirstNameFromFullName(fullName ?? '') ?? undefined;
 
     const accessToken = (await supabase.auth.getSession()).data.session?.access_token;
 
-    // If role is missing, default to content_creator (safe default)
-    const desiredRole: AppRole = (currentRole ?? 'content_creator') as AppRole;
+    // For login self-heal, default to content_creator (safe)
+    const desiredRole: AppRole = currentRole ?? 'content_creator';
+
+    console.log('[useAuth] ensureUserProvisioned self-heal with role:', desiredRole);
 
     await provisionUser(
       {
@@ -135,9 +166,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       void (async () => {
         try {
           await ensureUserProvisioned(u);
-        } catch {
-          // Keep UI stable; provisioning failures are surfaced during signup.
-          // For login, we just fall back to role fetch.
+        } catch (err) {
+          console.error('[useAuth] ensureUserProvisioned failed:', err);
+          // For login, just try to fetch role directly
           await fetchUserRole(u.id);
         } finally {
           setRoleLoading(false);
@@ -184,27 +215,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signUp = async (email: string, password: string, fullName: string, selectedRole: AppRole) => {
-    const redirectUrl = `${window.location.origin}/`;
-
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: redirectUrl,
-      },
-    });
-
-    if (error) return { error };
-
-    const accessToken = data.session?.access_token;
-    const createdUserId = data.session?.user?.id;
-
-    if (!accessToken || !createdUserId) {
-      // Should not happen in this environment; keep message actionable.
-      return { error: new Error('Signup succeeded but session was not created. Please sign in.') };
-    }
+    // Set flag BEFORE signup to prevent ensureUserProvisioned from running with defaults
+    signupInProgressRef.current = true;
 
     try {
+      const redirectUrl = `${window.location.origin}/`;
+
+      console.log('[useAuth] signUp called with role:', selectedRole);
+
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: redirectUrl,
+        },
+      });
+
+      if (error) {
+        console.error('[useAuth] supabase.auth.signUp error:', error.message);
+        return { error };
+      }
+
+      const accessToken = data.session?.access_token;
+      const createdUserId = data.session?.user?.id;
+
+      if (!accessToken || !createdUserId) {
+        return { error: new Error('Signup succeeded but session was not created. Please sign in.') };
+      }
+
+      // Provision with the SELECTED role - this is the critical call
       await provisionUser(
         {
           fullName,
@@ -214,15 +253,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         accessToken
       );
 
-      // Role should now exist; refresh
-      await fetchUserRole(createdUserId);
+      // Role should now exist; refresh and verify
+      const savedRole = await fetchUserRole(createdUserId);
+      console.log('[useAuth] signUp complete, savedRole:', savedRole);
+
+      if (savedRole !== selectedRole) {
+        console.warn('[useAuth] Role mismatch! Selected:', selectedRole, 'Saved:', savedRole);
+      }
+
       return { error: null };
-    } catch {
+    } catch (err) {
+      console.error('[useAuth] signUp provisioning failed:', err);
       // provision-user edge function performs rollback deletion of the auth user.
       // Make sure client session is cleared.
       await supabase.auth.signOut();
       setRole(null);
       return { error: new Error('Account created but setup failed. Please try again or contact admin.') };
+    } finally {
+      signupInProgressRef.current = false;
     }
   };
 
