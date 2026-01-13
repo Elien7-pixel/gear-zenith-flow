@@ -2,7 +2,18 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Booking, BookingItem, GearSelection, VAT_RATE, BookingStatus } from '@/types/database';
 import { useAuth } from './useAuth';
-import { emailTriggers } from './useEmailTrigger';
+import { notificationTriggers } from './useNotifications';
+
+// Helper to get user's display name
+async function getUserDisplayName(userId: string): Promise<string> {
+  const { data } = await supabase
+    .from('profiles')
+    .select('full_name, first_name, email')
+    .eq('user_id', userId)
+    .single();
+  
+  return data?.first_name || data?.full_name?.split(' ')[0] || data?.email || 'User';
+}
 
 interface CreateBookingData {
   account_manager_id: string | null;
@@ -138,10 +149,15 @@ export function useCreateBooking() {
 
       if (itemsError) throw itemsError;
 
-      // Trigger email notification
-      if (!isTestMode) {
-        // Send approval request to Account Manager
-        emailTriggers.bookingSubmitted(booking.id);
+      // Trigger in-app notification
+      if (!isTestMode && data.account_manager_id) {
+        const creatorName = await getUserDisplayName(user.id);
+        notificationTriggers.bookingSubmitted(
+          booking.id, 
+          data.account_manager_id, 
+          creatorName, 
+          data.shoot_name
+        );
       }
 
       return booking;
@@ -238,13 +254,25 @@ export function useUpdateBooking() {
 
       if (itemsError) throw itemsError;
 
-      // Trigger email notifications
-      if (isResubmit && !isTestMode) {
-        // Resubmitting sends a new approval request
-        emailTriggers.bookingSubmitted(bookingId);
-      } else if (!isTestMode) {
-        // Regular edit of pending booking - send re-approval request
-        emailTriggers.bookingUpdatedReapproval(bookingId);
+      // Trigger in-app notifications
+      if (!isTestMode && data.account_manager_id) {
+        const creatorName = await getUserDisplayName(user.id);
+        if (isResubmit) {
+          // Resubmitting sends a new approval request
+          notificationTriggers.bookingSubmitted(
+            bookingId,
+            data.account_manager_id,
+            creatorName,
+            data.shoot_name
+          );
+        } else {
+          // Regular edit of pending booking - send re-approval request
+          notificationTriggers.bookingUpdatedReapproval(
+            bookingId,
+            data.account_manager_id,
+            data.shoot_name
+          );
+        }
       }
 
       return { bookingId };
@@ -293,11 +321,13 @@ export function useApproveBooking() {
 
       const { data: booking } = await supabase
         .from('bookings')
-        .select('shoot_date')
+        .select('shoot_date, shoot_name, creator_id')
         .eq('id', bookingId)
         .single();
 
-      const newStatus = booking?.shoot_date ? 'confirmed' : 'needs_confirmation';
+      if (!booking) throw new Error('Booking not found');
+
+      const newStatus = booking.shoot_date ? 'confirmed' : 'needs_confirmation';
 
       const { error } = await supabase
         .from('bookings')
@@ -310,12 +340,21 @@ export function useApproveBooking() {
 
       if (error) throw error;
 
-      // Trigger email notifications
+      // Trigger in-app notifications
       if (newStatus === 'confirmed') {
-        emailTriggers.bookingApproved(bookingId);
+        notificationTriggers.bookingApproved(
+          bookingId,
+          booking.creator_id,
+          booking.shoot_name,
+          true
+        );
       } else {
         // Needs confirmation - no date yet
-        emailTriggers.bookingNeedsConfirmation(bookingId);
+        notificationTriggers.bookingNeedsConfirmation(
+          bookingId,
+          booking.creator_id,
+          booking.shoot_name
+        );
       }
 
       return { bookingId, newStatus };
@@ -331,6 +370,15 @@ export function useDeclineBooking() {
 
   return useMutation({
     mutationFn: async ({ bookingId, reason }: { bookingId: string; reason: 'no_budget' | 'out_of_budget' | 'cancelled' }) => {
+      // Fetch booking details first
+      const { data: booking } = await supabase
+        .from('bookings')
+        .select('shoot_name, creator_id')
+        .eq('id', bookingId)
+        .single();
+
+      if (!booking) throw new Error('Booking not found');
+
       const newStatus = reason === 'out_of_budget' ? 'needs_confirmation' : 'declined';
 
       const { error } = await supabase
@@ -344,7 +392,12 @@ export function useDeclineBooking() {
       if (error) throw error;
 
       // Trigger decline notification
-      emailTriggers.bookingDeclined(bookingId);
+      notificationTriggers.bookingDeclined(
+        bookingId,
+        booking.creator_id,
+        booking.shoot_name,
+        reason
+      );
 
       return { bookingId };
     },
@@ -359,6 +412,15 @@ export function useConfirmDate() {
 
   return useMutation({
     mutationFn: async ({ bookingId, date }: { bookingId: string; date: string }) => {
+      // Fetch booking details first
+      const { data: booking } = await supabase
+        .from('bookings')
+        .select('shoot_name, creator_id')
+        .eq('id', bookingId)
+        .single();
+
+      if (!booking) throw new Error('Booking not found');
+
       const { error } = await supabase
         .from('bookings')
         .update({
@@ -369,8 +431,13 @@ export function useConfirmDate() {
 
       if (error) throw error;
 
-      // Send confirmation email to content creator
-      emailTriggers.bookingApproved(bookingId);
+      // Send confirmation notification to content creator
+      notificationTriggers.bookingApproved(
+        bookingId,
+        booking.creator_id,
+        booking.shoot_name,
+        true
+      );
 
       return { bookingId };
     },
