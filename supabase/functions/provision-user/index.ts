@@ -84,60 +84,37 @@ Deno.serve(async (req) => {
         ? body.firstName.trim()
         : getFirstName(fullName);
 
-    // 1) Ensure profile row exists
-    const { data: existingProfile, error: profileLookupError } = await admin
-      .from('profiles')
-      .select('id')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    if (profileLookupError) {
-      return new Response(JSON.stringify({ error: profileLookupError.message }), { status: 500 });
-    }
-
-    if (!existingProfile) {
-      const { error: insertProfileError } = await admin.from('profiles').insert({
+    // 1) Upsert profile row (idempotent)
+    const { error: upsertProfileError } = await admin.from('profiles').upsert(
+      {
         user_id: user.id,
         email: user.email,
         full_name: fullName,
         first_name: firstName,
-      });
+      },
+      { onConflict: 'user_id' }
+    );
 
-      if (insertProfileError) {
-        return new Response(JSON.stringify({ error: insertProfileError.message }), { status: 500 });
-      }
-    } else {
-      const { error: updateProfileError } = await admin
-        .from('profiles')
-        .update({
-          full_name: fullName,
-          first_name: firstName,
-        })
-        .eq('user_id', user.id);
-
-      if (updateProfileError) {
-        return new Response(JSON.stringify({ error: updateProfileError.message }), { status: 500 });
-      }
+    if (upsertProfileError) {
+      return new Response(JSON.stringify({ error: upsertProfileError.message }), { status: 500 });
     }
 
-    // 2) Ensure exactly one role row exists (deterministic)
+    // 2) Upsert role row (idempotent, one-role-per-user)
     // NOTE: roles are stored ONLY in public.user_roles (never on profiles).
-    const { error: deleteRolesError } = await admin.from('user_roles').delete().eq('user_id', user.id);
-    if (deleteRolesError) {
-      return new Response(JSON.stringify({ error: deleteRolesError.message }), { status: 500 });
-    }
-
     if (!CANONICAL_ROLES.includes(effectiveRole)) {
       return new Response(JSON.stringify({ error: 'Invalid role' }), { status: 400 });
     }
 
-    const { error: insertRoleError } = await admin.from('user_roles').insert({
-      user_id: user.id,
-      role: effectiveRole,
-    });
+    const { error: upsertRoleError } = await admin.from('user_roles').upsert(
+      {
+        user_id: user.id,
+        role: effectiveRole,
+      },
+      { onConflict: 'user_id' }
+    );
 
-    if (insertRoleError) {
-      return new Response(JSON.stringify({ error: insertRoleError.message }), { status: 500 });
+    if (upsertRoleError) {
+      return new Response(JSON.stringify({ error: upsertRoleError.message }), { status: 500 });
     }
 
     return new Response(JSON.stringify({ ok: true, effectiveRole }), {
