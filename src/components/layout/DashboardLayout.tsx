@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
 import { TopNav } from './TopNav';
 import { useAuth } from '@/hooks/useAuth';
+import { BookingDetailsModalProvider } from '@/components/booking/BookingDetailsModalProvider';
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -51,9 +52,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   return (
     <div className="min-h-screen bg-background">
       <TopNav items={getNavItems()} />
-      <main className="container py-8">
-        {children}
-      </main>
+      <BookingDetailsModalProvider>
+        <main className="container py-8">{children}</main>
+      </BookingDetailsModalProvider>
     </div>
   );
 }
