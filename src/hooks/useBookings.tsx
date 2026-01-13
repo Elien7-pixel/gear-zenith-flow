@@ -451,23 +451,13 @@ export function useAccountManagers() {
   return useQuery({
     queryKey: ['account-managers'],
     queryFn: async () => {
-      const { data: roleData, error: roleError } = await supabase
-        .from('user_roles')
-        .select('user_id')
-        .eq('role', 'account_manager');
+      // Use the secure view that only exposes id, user_id, and full_name (no email)
+      const { data, error } = await supabase
+        .from('account_managers_public')
+        .select('id, user_id, full_name');
 
-      if (roleError) throw roleError;
-      if (!roleData?.length) return [];
-
-      const userIds = roleData.map(r => r.user_id);
-      
-      const { data: profiles, error: profileError } = await supabase
-        .from('profiles')
-        .select('*')
-        .in('user_id', userIds);
-
-      if (profileError) throw profileError;
-      return profiles || [];
+      if (error) throw error;
+      return data || [];
     },
   });
 }

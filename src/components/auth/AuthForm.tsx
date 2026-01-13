@@ -7,9 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useAuth } from '@/hooks/useAuth';
-import { AppRole } from '@/types/database';
 import { toast } from 'sonner';
 import { Mountain, Loader2 } from 'lucide-react';
 
@@ -20,7 +18,6 @@ const signInSchema = z.object({
 
 const signUpSchema = signInSchema.extend({
   fullName: z.string().min(2, 'Name must be at least 2 characters'),
-  role: z.enum(['content_creator', 'account_manager', 'admin']),
 });
 
 type SignInFormData = z.infer<typeof signInSchema>;
@@ -39,7 +36,7 @@ export function AuthForm() {
 
   const signUpForm = useForm<SignUpFormData>({
     resolver: zodResolver(signUpSchema),
-    defaultValues: { email: '', password: '', fullName: '', role: 'content_creator' },
+    defaultValues: { email: '', password: '', fullName: '' },
   });
 
   const handleSignIn = async (data: SignInFormData) => {
@@ -57,7 +54,8 @@ export function AuthForm() {
 
   const handleSignUp = async (data: SignUpFormData) => {
     setIsLoading(true);
-    const { error } = await signUp(data.email, data.password, data.fullName, data.role as AppRole);
+    // All new users are assigned content_creator role - admins can promote later
+    const { error } = await signUp(data.email, data.password, data.fullName, 'content_creator');
     setIsLoading(false);
 
     if (error) {
@@ -68,11 +66,6 @@ export function AuthForm() {
     }
   };
 
-  const roleOptions: { value: AppRole; label: string; description: string }[] = [
-    { value: 'content_creator', label: 'Content Creator', description: 'Book gear for shoots' },
-    { value: 'account_manager', label: 'Account Manager', description: 'Approve bookings' },
-    { value: 'admin', label: 'Admin', description: 'Manage system' },
-  ];
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
@@ -129,27 +122,6 @@ export function AuthForm() {
                 )}
               </div>
 
-              <div className="space-y-3">
-                <Label>Select Your Role</Label>
-                <RadioGroup
-                  value={signUpForm.watch('role')}
-                  onValueChange={(value) => signUpForm.setValue('role', value as AppRole)}
-                  className="space-y-2"
-                >
-                  {roleOptions.map((option) => (
-                    <div
-                      key={option.value}
-                      className="flex items-center space-x-3 p-3 rounded-lg border border-border hover:bg-secondary/50 transition-colors cursor-pointer"
-                    >
-                      <RadioGroupItem value={option.value} id={option.value} />
-                      <Label htmlFor={option.value} className="flex-1 cursor-pointer">
-                        <div className="font-medium">{option.label}</div>
-                        <div className="text-sm text-muted-foreground">{option.description}</div>
-                      </Label>
-                    </div>
-                  ))}
-                </RadioGroup>
-              </div>
 
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
