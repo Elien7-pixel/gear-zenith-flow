@@ -7,9 +7,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { Mountain, Loader2 } from 'lucide-react';
+import type { AppRole } from '@/types/database';
 
 const signInSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -18,10 +20,18 @@ const signInSchema = z.object({
 
 const signUpSchema = signInSchema.extend({
   fullName: z.string().min(2, 'Name must be at least 2 characters'),
+  role: z.enum(['content_creator', 'account_manager'] as const, {
+    required_error: 'Please select a role',
+  }),
 });
 
 type SignInFormData = z.infer<typeof signInSchema>;
 type SignUpFormData = z.infer<typeof signUpSchema>;
+
+const ROLE_OPTIONS: { value: 'content_creator' | 'account_manager'; label: string }[] = [
+  { value: 'content_creator', label: 'Content Creator' },
+  { value: 'account_manager', label: 'Account Manager' },
+];
 
 export function AuthForm() {
   const [isSignUp, setIsSignUp] = useState(false);
@@ -36,7 +46,7 @@ export function AuthForm() {
 
   const signUpForm = useForm<SignUpFormData>({
     resolver: zodResolver(signUpSchema),
-    defaultValues: { email: '', password: '', fullName: '' },
+    defaultValues: { email: '', password: '', fullName: '', role: undefined },
   });
 
   const handleSignIn = async (data: SignInFormData) => {
@@ -54,8 +64,8 @@ export function AuthForm() {
 
   const handleSignUp = async (data: SignUpFormData) => {
     setIsLoading(true);
-    // All new users are assigned content_creator role - admins can promote later
-    const { error } = await signUp(data.email, data.password, data.fullName, 'content_creator');
+    // Role is selected by user - Admin role is not available for self-assignment
+    const { error } = await signUp(data.email, data.password, data.fullName, data.role as AppRole);
     setIsLoading(false);
 
     if (error) {
@@ -122,6 +132,27 @@ export function AuthForm() {
                 )}
               </div>
 
+              <div className="space-y-2">
+                <Label htmlFor="role">Role</Label>
+                <Select
+                  onValueChange={(value) => signUpForm.setValue('role', value as 'content_creator' | 'account_manager')}
+                  value={signUpForm.watch('role')}
+                >
+                  <SelectTrigger id="role">
+                    <SelectValue placeholder="Select your role" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ROLE_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {signUpForm.formState.errors.role && (
+                  <p className="text-sm text-destructive">{signUpForm.formState.errors.role.message}</p>
+                )}
+              </div>
 
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
