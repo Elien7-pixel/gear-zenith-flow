@@ -21,6 +21,7 @@ import NotFound from './pages/NotFound';
 
 const queryClient = new QueryClient();
 
+// App component with BookingDetailsModalProvider wrapping all routes
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
