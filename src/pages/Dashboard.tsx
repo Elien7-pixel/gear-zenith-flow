@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useBookings } from '@/hooks/useBookings';
 import { BookingCard } from '@/components/booking/BookingCard';
 import { EditBookingDialog } from '@/components/booking/EditBookingDialog';
-import { BookingDetailsDialog } from '@/components/booking/BookingDetailsDialog';
+import { useBookingDetailsModal } from '@/components/booking/BookingDetailsModalProvider';
 import { Loader2, Plus, ClipboardCheck, Calendar, Package, FlaskConical } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTestMode } from '@/hooks/useTestMode';
@@ -20,7 +20,7 @@ export default function Dashboard() {
   const { testMode, toggleTestMode } = useTestMode();
   const { data: recentBookings = [], isLoading } = useBookings();
   const [editingBookingId, setEditingBookingId] = useState<string | null>(null);
-  const [viewingBookingId, setViewingBookingId] = useState<string | null>(null);
+  const { openBookingDetails } = useBookingDetailsModal();
 
   if (loading) {
     return (
@@ -213,7 +213,7 @@ export default function Dashboard() {
                 <BookingCard 
                   key={booking.id} 
                   booking={booking}
-                  onClick={() => setViewingBookingId(booking.id)}
+                  onClick={(bookingId) => openBookingDetails(bookingId)}
                   onEdit={() => setEditingBookingId(booking.id)}
                 />
               ))}
@@ -221,12 +221,6 @@ export default function Dashboard() {
           )}
         </div>
       </div>
-
-      <BookingDetailsDialog
-        bookingId={viewingBookingId}
-        open={!!viewingBookingId}
-        onOpenChange={(open) => !open && setViewingBookingId(null)}
-      />
 
       <EditBookingDialog
         bookingId={editingBookingId}
