@@ -299,7 +299,14 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      account_managers_public: {
+        Row: {
+          full_name: string | null
+          id: string | null
+          user_id: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       has_role: {
