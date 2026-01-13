@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { useTestMode } from '@/hooks/useTestMode';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { BookingMetadataDialog, BookingMetadata } from '@/components/booking/BookingMetadataDialog';
 import { GearSelector } from '@/components/booking/GearSelector';
@@ -13,13 +14,15 @@ import { ArrowLeft } from 'lucide-react';
 
 export default function BookGear() {
   const { user, role } = useAuth();
+  const { testMode } = useTestMode();
   const navigate = useNavigate();
   const [showMetadataDialog, setShowMetadataDialog] = useState(true);
   const [metadata, setMetadata] = useState<BookingMetadata | null>(null);
   const [selections, setSelections] = useState<GearSelection[]>([]);
   const createBooking = useCreateBooking();
 
-  if (!user || role !== 'content_creator') {
+  // Allow content creators always, or any role in test mode
+  if (!user || (role !== 'content_creator' && !testMode)) {
     return <Navigate to="/" replace />;
   }
 
@@ -45,7 +48,10 @@ export default function BookGear() {
         shoot_duration: metadata.shoot_duration,
         gear_selections: selections,
       });
-      toast.success('Booking submitted for approval!');
+      const isTestBooking = !metadata.account_manager_id;
+      toast.success(isTestBooking 
+        ? 'Test booking created! Check "Needs Confirmation" page.' 
+        : 'Booking submitted for approval!');
       navigate('/');
     } catch (error) {
       toast.error('Failed to create booking');
