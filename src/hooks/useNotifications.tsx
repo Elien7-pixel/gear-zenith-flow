@@ -23,6 +23,92 @@ export interface Notification {
   created_at: string;
 }
 
+// Email sending helper
+interface EmailPayload {
+  type: NotificationType;
+  recipientEmail: string;
+  recipientName: string;
+  bookingData: {
+    shootName: string;
+    client: string;
+    trackNumber: string;
+    shootDate: string | null;
+    duration: string;
+    declineReason?: string;
+    gearItems?: string[];
+  };
+  actionUrl: string;
+}
+
+async function sendEmailNotification(payload: EmailPayload): Promise<void> {
+  try {
+    const { error } = await supabase.functions.invoke('send-email-notification', {
+      body: payload,
+    });
+    
+    if (error) {
+      console.error('Error sending email notification:', error);
+    } else {
+      console.log('Email notification sent:', payload.type);
+    }
+  } catch (err) {
+    console.error('Failed to send email notification:', err);
+  }
+}
+
+// Helper to get user email from profiles
+async function getUserEmail(userId: string): Promise<{ email: string; name: string } | null> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('email, full_name, first_name')
+    .eq('user_id', userId)
+    .single();
+  
+  if (error || !data?.email) {
+    console.error('Could not get user email:', error);
+    return null;
+  }
+  
+  return {
+    email: data.email,
+    name: data.first_name || data.full_name || 'there',
+  };
+}
+
+// Helper to get booking details for email
+async function getBookingDetails(bookingId: string): Promise<EmailPayload['bookingData'] | null> {
+  const { data: booking, error } = await supabase
+    .from('bookings')
+    .select(`
+      shoot_name,
+      client,
+      track_number,
+      shoot_date,
+      shoot_duration,
+      decline_reason,
+      booking_items(gear(name))
+    `)
+    .eq('id', bookingId)
+    .single();
+  
+  if (error || !booking) {
+    console.error('Could not get booking details:', error);
+    return null;
+  }
+  
+  const gearItems = (booking.booking_items as any[])?.map(item => item.gear?.name).filter(Boolean) || [];
+  
+  return {
+    shootName: booking.shoot_name,
+    client: booking.client,
+    trackNumber: booking.track_number,
+    shootDate: booking.shoot_date,
+    duration: booking.shoot_duration,
+    declineReason: booking.decline_reason || undefined,
+    gearItems,
+  };
+}
+
 export function useNotifications() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -176,9 +262,15 @@ export async function createNotification(params: CreateNotificationParams): Prom
   }
 }
 
-// Notification trigger functions that match the email logic
+// Get base URL for action links
+function getBaseUrl(): string {
+  return typeof window !== 'undefined' ? window.location.origin : 'https://valhalla.app';
+}
+
+// Notification trigger functions that also send emails
 export const notificationTriggers = {
   async bookingSubmitted(bookingId: string, accountManagerId: string, creatorName: string, shootName: string) {
+    // Create in-app notification
     await createNotification({
       user_id: accountManagerId,
       booking_id: bookingId,
@@ -187,17 +279,48 @@ export const notificationTriggers = {
       message: `${creatorName} submitted a booking for ${shootName}`,
       action_link: `/approvals?booking=${bookingId}`,
     });
+
+    // Send email notification
+    const userInfo = await getUserEmail(accountManagerId);
+    const bookingData = await getBookingDetails(bookingId);
+    
+    if (userInfo && bookingData) {
+      await sendEmailNotification({
+        type: 'booking_submitted_approval',
+        recipientEmail: userInfo.email,
+        recipientName: userInfo.name,
+        bookingData,
+        actionUrl: `${getBaseUrl()}/approvals?booking=${bookingId}`,
+      });
+    }
   },
 
   async bookingApproved(bookingId: string, creatorId: string, shootName: string, hasDate: boolean) {
+    const actionLink = hasDate ? '/calendar' : `/needs-confirmation?booking=${bookingId}`;
+    
+    // Create in-app notification
     await createNotification({
       user_id: creatorId,
       booking_id: bookingId,
       type: 'booking_approved',
       title: 'Booking Approved',
       message: `Your booking for ${shootName} has been approved`,
-      action_link: hasDate ? '/calendar' : `/needs-confirmation?booking=${bookingId}`,
+      action_link: actionLink,
     });
+
+    // Send email notification
+    const userInfo = await getUserEmail(creatorId);
+    const bookingData = await getBookingDetails(bookingId);
+    
+    if (userInfo && bookingData) {
+      await sendEmailNotification({
+        type: 'booking_approved',
+        recipientEmail: userInfo.email,
+        recipientName: userInfo.name,
+        bookingData,
+        actionUrl: `${getBaseUrl()}${actionLink}`,
+      });
+    }
   },
 
   async bookingDeclined(bookingId: string, creatorId: string, shootName: string, declineReason: string) {
@@ -205,6 +328,7 @@ export const notificationTriggers = {
       : declineReason === 'out_of_budget' ? 'Out of Budget' 
       : 'Cancelled';
     
+    // Create in-app notification
     await createNotification({
       user_id: creatorId,
       booking_id: bookingId,
@@ -213,9 +337,24 @@ export const notificationTriggers = {
       message: `Booking declined — Reason: ${reasonText}`,
       action_link: `/dashboard?booking=${bookingId}`,
     });
+
+    // Send email notification
+    const userInfo = await getUserEmail(creatorId);
+    const bookingData = await getBookingDetails(bookingId);
+    
+    if (userInfo && bookingData) {
+      await sendEmailNotification({
+        type: 'booking_declined',
+        recipientEmail: userInfo.email,
+        recipientName: userInfo.name,
+        bookingData: { ...bookingData, declineReason },
+        actionUrl: `${getBaseUrl()}/dashboard?booking=${bookingId}`,
+      });
+    }
   },
 
   async bookingNeedsConfirmation(bookingId: string, creatorId: string, shootName: string) {
+    // Create in-app notification
     await createNotification({
       user_id: creatorId,
       booking_id: bookingId,
@@ -224,9 +363,24 @@ export const notificationTriggers = {
       message: `Your booking for ${shootName} is approved but needs a date`,
       action_link: `/needs-confirmation?booking=${bookingId}`,
     });
+
+    // Send email notification
+    const userInfo = await getUserEmail(creatorId);
+    const bookingData = await getBookingDetails(bookingId);
+    
+    if (userInfo && bookingData) {
+      await sendEmailNotification({
+        type: 'booking_needs_confirmation',
+        recipientEmail: userInfo.email,
+        recipientName: userInfo.name,
+        bookingData,
+        actionUrl: `${getBaseUrl()}/needs-confirmation?booking=${bookingId}`,
+      });
+    }
   },
 
   async bookingUpdatedReapproval(bookingId: string, accountManagerId: string, shootName: string) {
+    // Create in-app notification
     await createNotification({
       user_id: accountManagerId,
       booking_id: bookingId,
@@ -235,10 +389,26 @@ export const notificationTriggers = {
       message: `Booking updated for ${shootName} — please re-approve`,
       action_link: `/approvals?booking=${bookingId}`,
     });
+
+    // Send email notification
+    const userInfo = await getUserEmail(accountManagerId);
+    const bookingData = await getBookingDetails(bookingId);
+    
+    if (userInfo && bookingData) {
+      await sendEmailNotification({
+        type: 'booking_updated_reapproval',
+        recipientEmail: userInfo.email,
+        recipientName: userInfo.name,
+        bookingData,
+        actionUrl: `${getBaseUrl()}/approvals?booking=${bookingId}`,
+      });
+    }
   },
 
   async xeroDraftCreated(bookingId: string, adminUserIds: string[], shootName: string) {
-    // Create notification for each admin
+    const bookingData = await getBookingDetails(bookingId);
+    
+    // Create notification and send email for each admin
     for (const userId of adminUserIds) {
       await createNotification({
         user_id: userId,
@@ -248,6 +418,18 @@ export const notificationTriggers = {
         message: `Draft invoice created for ${shootName}`,
         action_link: `/dashboard?booking=${bookingId}`,
       });
+
+      const userInfo = await getUserEmail(userId);
+      
+      if (userInfo && bookingData) {
+        await sendEmailNotification({
+          type: 'xero_draft_created',
+          recipientEmail: userInfo.email,
+          recipientName: userInfo.name,
+          bookingData,
+          actionUrl: `${getBaseUrl()}/dashboard?booking=${bookingId}`,
+        });
+      }
     }
   },
 };
