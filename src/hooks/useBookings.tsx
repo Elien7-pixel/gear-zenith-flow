@@ -453,13 +453,17 @@ export function useAccountManagers() {
   return useQuery({
     queryKey: ['account-managers'],
     queryFn: async () => {
-      // Use the secure view that only exposes id, user_id, full_name, first_name (no email)
+      // Minimal, non-PII directory (no email)
       const { data, error } = await supabase
         .from('account_managers_public')
-        .select('id, user_id, full_name, first_name');
+        .select('user_id, first_name, full_name');
 
       if (error) throw error;
       return data || [];
     },
+    // Deterministic freshness for the booking dialog
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   });
 }

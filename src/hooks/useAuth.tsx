@@ -22,41 +22,101 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const fetchUserRole = async (userId: string) => {
+    // Prefer the most recent role if duplicates exist
     const { data } = await supabase
       .from('user_roles')
       .select('role')
       .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(1)
       .maybeSingle();
-    
-    if (data) {
+
+    if (data?.role) {
       setRole(data.role as AppRole);
-    } else {
-      setRole(null);
+      return data.role as AppRole;
     }
+
+    setRole(null);
+    return null;
+  };
+
+  const getNameFallback = (u: User) => {
+    const meta = (u.user_metadata ?? {}) as Record<string, unknown>;
+    const fullNameFromMeta = (meta.full_name ?? meta.fullName) as string | undefined;
+    if (fullNameFromMeta?.trim()) return fullNameFromMeta.trim();
+    if (u.email?.includes('@')) return u.email.split('@')[0];
+    return 'User';
+  };
+
+  const provisionUser = async (
+    params: { fullName?: string; firstName?: string; role?: AppRole },
+    accessToken?: string
+  ) => {
+    const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
+    const { data, error } = await supabase.functions.invoke('provision-user', {
+      body: {
+        fullName: params.fullName,
+        firstName: params.firstName,
+        role: params.role,
+      },
+      headers,
+    });
+
+    if (error) throw error;
+    return data as { effectiveRole?: AppRole };
+  };
+
+  const ensureUserProvisioned = async (u: User) => {
+    // Check profile exists
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('user_id, first_name, full_name')
+      .eq('user_id', u.id)
+      .maybeSingle();
+
+    // Check role exists
+    const currentRole = await fetchUserRole(u.id);
+
+    const isMissingProfile = !profile;
+    const isMissingRole = !currentRole;
+
+    if (!isMissingProfile && !isMissingRole) return;
+
+    await provisionUser(
+      {
+        fullName: profile?.full_name ?? getNameFallback(u),
+        firstName: profile?.first_name ?? undefined,
+        role: currentRole ?? 'content_creator',
+      },
+      (await supabase.auth.getSession()).data.session?.access_token
+    );
+
+    // Refresh role after provisioning
+    await fetchUserRole(u.id);
   };
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        
-        if (session?.user) {
-          setTimeout(() => {
-            fetchUserRole(session.user.id);
-          }, 0);
-        } else {
-          setRole(null);
-        }
-        setLoading(false);
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      setSession(session);
+      setUser(session?.user ?? null);
+
+      if (session?.user) {
+        setTimeout(() => {
+          void ensureUserProvisioned(session.user);
+        }, 0);
+      } else {
+        setRole(null);
       }
-    );
+      setLoading(false);
+    });
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
-        fetchUserRole(session.user.id);
+        void ensureUserProvisioned(session.user);
       }
       setLoading(false);
     });
@@ -66,7 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = async (email: string, password: string, fullName: string, selectedRole: AppRole) => {
     const redirectUrl = `${window.location.origin}/`;
-    
+
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -82,16 +142,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { error };
     }
 
-    // Insert the user role
-    if (data.user) {
-      const { error: roleError } = await supabase
-        .from('user_roles')
-        .insert({ user_id: data.user.id, role: selectedRole });
-      
-      if (roleError) {
-        return { error: new Error('Failed to set user role') };
-      }
+    // Deterministic provisioning: explicitly write profiles + user_roles via backend function
+    // (Do not rely on auth metadata triggers.)
+    const accessToken = data.session?.access_token;
+    try {
+      await provisionUser({ fullName, role: selectedRole }, accessToken);
       setRole(selectedRole);
+    } catch {
+      return { error: new Error('Failed to provision user records') };
     }
 
     return { error: null };
