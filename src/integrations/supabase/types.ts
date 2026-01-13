@@ -129,6 +129,7 @@ export type Database = {
           id: string
           provider_message_id: string | null
           recipient_email: string
+          recipient_user_id: string | null
           status: string
         }
         Insert: {
@@ -140,6 +141,7 @@ export type Database = {
           id?: string
           provider_message_id?: string | null
           recipient_email: string
+          recipient_user_id?: string | null
           status: string
         }
         Update: {
@@ -151,6 +153,7 @@ export type Database = {
           id?: string
           provider_message_id?: string | null
           recipient_email?: string
+          recipient_user_id?: string | null
           status?: string
         }
         Relationships: [
