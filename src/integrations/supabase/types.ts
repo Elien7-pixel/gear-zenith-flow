@@ -119,6 +119,50 @@ export type Database = {
         }
         Relationships: []
       }
+      email_events: {
+        Row: {
+          booking_id: string
+          booking_version: string
+          created_at: string
+          error_message: string | null
+          event_type: Database["public"]["Enums"]["email_event_type"]
+          id: string
+          provider_message_id: string | null
+          recipient_email: string
+          status: string
+        }
+        Insert: {
+          booking_id: string
+          booking_version: string
+          created_at?: string
+          error_message?: string | null
+          event_type: Database["public"]["Enums"]["email_event_type"]
+          id?: string
+          provider_message_id?: string | null
+          recipient_email: string
+          status: string
+        }
+        Update: {
+          booking_id?: string
+          booking_version?: string
+          created_at?: string
+          error_message?: string | null
+          event_type?: Database["public"]["Enums"]["email_event_type"]
+          id?: string
+          provider_message_id?: string | null
+          recipient_email?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_events_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gear: {
         Row: {
           bundle_contents: string | null
@@ -162,6 +206,7 @@ export type Database = {
         Row: {
           created_at: string
           email: string
+          first_name: string | null
           full_name: string | null
           id: string
           updated_at: string
@@ -170,6 +215,7 @@ export type Database = {
         Insert: {
           created_at?: string
           email: string
+          first_name?: string | null
           full_name?: string | null
           id?: string
           updated_at?: string
@@ -178,6 +224,7 @@ export type Database = {
         Update: {
           created_at?: string
           email?: string
+          first_name?: string | null
           full_name?: string | null
           id?: string
           updated_at?: string
@@ -231,6 +278,14 @@ export type Database = {
         | "cancelled"
       decline_reason: "no_budget" | "out_of_budget" | "cancelled"
       duration_type: "half_day" | "full_day"
+      email_event_type:
+        | "booking_submitted_am_approval"
+        | "booking_approved_cc_notify"
+        | "booking_declined_cc_notify"
+        | "booking_needs_confirmation_cc_notify"
+        | "booking_updated_reapproval_am"
+        | "xero_draft_created_admin_notify"
+        | "email_send_failed_alert"
       gear_category:
         | "cameras"
         | "lenses"
@@ -379,6 +434,15 @@ export const Constants = {
       ],
       decline_reason: ["no_budget", "out_of_budget", "cancelled"],
       duration_type: ["half_day", "full_day"],
+      email_event_type: [
+        "booking_submitted_am_approval",
+        "booking_approved_cc_notify",
+        "booking_declined_cc_notify",
+        "booking_needs_confirmation_cc_notify",
+        "booking_updated_reapproval_am",
+        "xero_draft_created_admin_notify",
+        "email_send_failed_alert",
+      ],
       gear_category: [
         "cameras",
         "lenses",

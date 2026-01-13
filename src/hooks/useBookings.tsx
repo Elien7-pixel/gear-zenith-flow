@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Booking, BookingItem, GearSelection, VAT_RATE, BookingStatus } from '@/types/database';
 import { useAuth } from './useAuth';
+import { emailTriggers } from './useEmailTrigger';
 
 interface CreateBookingData {
   account_manager_id: string | null;
@@ -137,6 +138,12 @@ export function useCreateBooking() {
 
       if (itemsError) throw itemsError;
 
+      // Trigger email notification
+      if (!isTestMode) {
+        // Send approval request to Account Manager
+        emailTriggers.bookingSubmitted(booking.id);
+      }
+
       return booking;
     },
     onSuccess: () => {
@@ -231,6 +238,15 @@ export function useUpdateBooking() {
 
       if (itemsError) throw itemsError;
 
+      // Trigger email notifications
+      if (isResubmit && !isTestMode) {
+        // Resubmitting sends a new approval request
+        emailTriggers.bookingSubmitted(bookingId);
+      } else if (!isTestMode) {
+        // Regular edit of pending booking - send re-approval request
+        emailTriggers.bookingUpdatedReapproval(bookingId);
+      }
+
       return { bookingId };
     },
     onSuccess: () => {
@@ -293,6 +309,16 @@ export function useApproveBooking() {
         .eq('id', bookingId);
 
       if (error) throw error;
+
+      // Trigger email notifications
+      if (newStatus === 'confirmed') {
+        emailTriggers.bookingApproved(bookingId);
+      } else {
+        // Needs confirmation - no date yet
+        emailTriggers.bookingNeedsConfirmation(bookingId);
+      }
+
+      return { bookingId, newStatus };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bookings'] });
@@ -316,6 +342,11 @@ export function useDeclineBooking() {
         .eq('id', bookingId);
 
       if (error) throw error;
+
+      // Trigger decline notification
+      emailTriggers.bookingDeclined(bookingId);
+
+      return { bookingId };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bookings'] });
@@ -337,6 +368,11 @@ export function useConfirmDate() {
         .eq('id', bookingId);
 
       if (error) throw error;
+
+      // Send confirmation email to content creator
+      emailTriggers.bookingApproved(bookingId);
+
+      return { bookingId };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bookings'] });
