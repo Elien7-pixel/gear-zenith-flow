@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from '@/hooks/useAuth';
 import { TestModeProvider } from '@/hooks/useTestMode';
+import { BookingDetailsModalProvider } from '@/components/booking/BookingDetailsModalProvider';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import Dashboard from './pages/Dashboard';
 import Auth from './pages/Auth';
@@ -25,11 +26,12 @@ const App = () => (
     <AuthProvider>
       <TestModeProvider>
         <TooltipProvider>
-          <Toaster />
-          <Sonner />
-          <BrowserRouter>
-            <Routes>
-              <Route path="/auth" element={<Auth />} />
+          <BookingDetailsModalProvider>
+            <Toaster />
+            <Sonner />
+            <BrowserRouter>
+              <Routes>
+                <Route path="/auth" element={<Auth />} />
 
               {/* Canonical dashboards */}
               <Route
@@ -152,8 +154,9 @@ const App = () => (
               />
 
               <Route path="*" element={<NotFound />} />
-            </Routes>
-          </BrowserRouter>
+              </Routes>
+            </BrowserRouter>
+          </BookingDetailsModalProvider>
         </TooltipProvider>
       </TestModeProvider>
     </AuthProvider>
@@ -161,4 +164,3 @@ const App = () => (
 );
 
 export default App;
-
