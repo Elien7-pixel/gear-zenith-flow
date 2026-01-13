@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 
 interface BookingCardProps {
   booking: Booking;
-  onClick?: () => void;
+  onClick?: (bookingId: string) => void;
   showCreator?: boolean;
   onEdit?: () => void;
 }
@@ -29,13 +29,18 @@ export function BookingCard({ booking, onClick, showCreator, onEdit }: BookingCa
   const status = statusConfig[booking.status];
   const { showPrice } = usePriceVisibility();
 
-  const resolvedBookingId = (booking as any).id ?? (booking as any).booking_id;
+  const resolvedBookingId = (booking as any).id ?? (booking as any).booking_id ?? (booking as any).booking_uuid;
 
   const openBooking = () => {
     if (!onClick) return;
+    if (!resolvedBookingId) {
+      console.error('[BOOKING_CARD_CLICK_NO_ID]', { booking });
+      toast.error('Could not open booking (missing id)');
+      return;
+    }
     console.log('[BOOKING_CARD_CLICK]', { bookingId: resolvedBookingId, booking });
-    toast.success(`Opening booking ${resolvedBookingId}`);
-    onClick();
+    toast.success('Opening booking…');
+    onClick(String(resolvedBookingId));
   };
 
   const handleClick = (e: MouseEvent<HTMLDivElement>) => {
@@ -58,7 +63,7 @@ export function BookingCard({ booking, onClick, showCreator, onEdit }: BookingCa
     <Card 
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
-      className={`transition-all ${onClick ? 'cursor-pointer hover:shadow-md hover:bg-secondary/20' : ''}`}
+      className={`transition-all pointer-events-auto ${onClick ? 'cursor-pointer hover:shadow-md hover:bg-secondary/20' : ''}`}
       onClick={onClick ? handleClick : undefined}
       onKeyDown={onClick ? handleKeyDown : undefined}
     >

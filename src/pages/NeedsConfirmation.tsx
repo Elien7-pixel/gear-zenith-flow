@@ -6,16 +6,16 @@ import { useBookings } from '@/hooks/useBookings';
 import { BookingCard } from '@/components/booking/BookingCard';
 import { ConfirmDateDialog } from '@/components/booking/ConfirmDateDialog';
 import { EditBookingDialog } from '@/components/booking/EditBookingDialog';
-import { BookingDetailsDialog } from '@/components/booking/BookingDetailsDialog';
 import { Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
+import { useBookingDetailsModal } from '@/components/booking/BookingDetailsModalProvider';
 
 export default function NeedsConfirmation() {
   const { user, role } = useAuth();
+  const { openBookingDetails } = useBookingDetailsModal();
   const { data: bookings = [], isLoading } = useBookings('needs_confirmation');
   const [selectedBooking, setSelectedBooking] = useState<string | null>(null);
   const [editingBookingId, setEditingBookingId] = useState<string | null>(null);
-  const [viewingBookingId, setViewingBookingId] = useState<string | null>(null);
 
   if (!user) {
     return <Navigate to="/auth" replace />;
@@ -38,17 +38,15 @@ export default function NeedsConfirmation() {
           </div>
         ) : bookings.length === 0 ? (
           <Card>
-            <CardContent className="py-8 text-center text-muted-foreground">
-              No bookings need confirmation
-            </CardContent>
+            <CardContent className="py-8 text-center text-muted-foreground">No bookings need confirmation</CardContent>
           </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {bookings.map(booking => (
+            {bookings.map((booking: any) => (
               <BookingCard
-                key={booking.id}
+                key={String(booking.id ?? booking.booking_id ?? booking.booking_uuid)}
                 booking={booking}
-                onClick={() => isContentCreator ? setSelectedBooking(booking.id) : setViewingBookingId(booking.id)}
+                onClick={(bookingId) => (isContentCreator ? setSelectedBooking(bookingId) : openBookingDetails(bookingId))}
                 onEdit={() => setEditingBookingId(booking.id)}
               />
             ))}
@@ -60,13 +58,6 @@ export default function NeedsConfirmation() {
           bookingId={selectedBooking}
           open={!!selectedBooking}
           onOpenChange={(open) => !open && setSelectedBooking(null)}
-        />
-
-        {/* View booking details for non-CC roles */}
-        <BookingDetailsDialog
-          bookingId={viewingBookingId}
-          open={!!viewingBookingId}
-          onOpenChange={(open) => !open && setViewingBookingId(null)}
         />
 
         <EditBookingDialog

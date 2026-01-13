@@ -1,17 +1,16 @@
-import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useBookings } from '@/hooks/useBookings';
 import { BookingCard } from '@/components/booking/BookingCard';
-import { BookingDetailsDialog } from '@/components/booking/BookingDetailsDialog';
 import { Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
+import { useBookingDetailsModal } from '@/components/booking/BookingDetailsModalProvider';
 
 export default function PastBookings() {
   const { user } = useAuth();
+  const { openBookingDetails } = useBookingDetailsModal();
   const { data: bookings = [], isLoading } = useBookings(['approved', 'completed', 'confirmed']);
-  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
 
   if (!user) {
     return <Navigate to="/auth" replace />;
@@ -37,22 +36,19 @@ export default function PastBookings() {
           </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {bookings.map(booking => (
-              <BookingCard 
-                key={booking.id} 
-                booking={booking} 
-                onClick={() => setSelectedBookingId(booking.id)}
-              />
-            ))}
+            {bookings.map((booking: any) => {
+              const id = booking.id ?? booking.booking_id ?? booking.booking_uuid;
+              return (
+                <BookingCard
+                  key={String(id)}
+                  booking={booking}
+                  onClick={(bookingId) => openBookingDetails(bookingId)}
+                />
+              );
+            })}
           </div>
         )}
       </div>
-
-      <BookingDetailsDialog
-        bookingId={selectedBookingId}
-        open={!!selectedBookingId}
-        onOpenChange={(open) => !open && setSelectedBookingId(null)}
-      />
     </DashboardLayout>
   );
 }
