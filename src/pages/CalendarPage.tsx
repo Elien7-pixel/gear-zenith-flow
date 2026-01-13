@@ -1,19 +1,20 @@
+import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useBookings } from '@/hooks/useBookings';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { BookingDetailsDialog } from '@/components/booking/BookingDetailsDialog';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Calendar as CalendarIcon } from 'lucide-react';
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay } from 'date-fns';
-import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay } from 'date-fns';
 
 export default function CalendarPage() {
   const { user } = useAuth();
   const { data: bookings = [], isLoading } = useBookings('confirmed');
   const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
 
   if (!user) {
     return <Navigate to="/auth" replace />;
@@ -68,7 +69,12 @@ export default function CalendarPage() {
                     <div className="text-sm font-medium">{format(day, 'd')}</div>
                     <div className="mt-1 space-y-1">
                       {dayBookings.slice(0, 2).map(b => (
-                        <Badge key={b.id} variant="secondary" className="text-xs w-full justify-start truncate">
+                        <Badge 
+                          key={b.id} 
+                          variant="secondary" 
+                          className="text-xs w-full justify-start truncate cursor-pointer hover:bg-secondary"
+                          onClick={() => setSelectedBookingId(b.id)}
+                        >
                           {b.shoot_name}
                         </Badge>
                       ))}
@@ -83,6 +89,13 @@ export default function CalendarPage() {
           </div>
         )}
       </div>
+
+      <BookingDetailsDialog
+        bookingId={selectedBookingId}
+        open={!!selectedBookingId}
+        onOpenChange={(open) => !open && setSelectedBookingId(null)}
+        context="calendar"
+      />
     </DashboardLayout>
   );
 }

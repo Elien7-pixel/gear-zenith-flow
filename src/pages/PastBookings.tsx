@@ -18,8 +18,8 @@ export default function PastBookings() {
     <DashboardLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold">Past Bookings</h1>
-          <p className="text-muted-foreground">View completed and past bookings</p>
+          <h1 className="text-2xl font-bold">Approved Bookings</h1>
+          <p className="text-muted-foreground">View approved and completed bookings</p>
         </div>
 
         {isLoading ? (

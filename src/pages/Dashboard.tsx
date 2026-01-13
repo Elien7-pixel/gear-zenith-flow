@@ -61,7 +61,7 @@ export default function Dashboard() {
               <Card className="hover:bg-secondary/50 transition-colors cursor-pointer h-full">
                 <CardContent className="pt-6 text-center">
                   <ClipboardCheck className="h-8 w-8 mx-auto mb-2 text-primary" />
-                  <p className="font-medium">Needs Confirmation</p>
+                  <p className="font-medium">Needs Date</p>
                 </CardContent>
               </Card>
             </Link>

@@ -23,7 +23,7 @@ export default function NeedsConfirmation() {
     <DashboardLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold">Needs Confirmation</h1>
+          <h1 className="text-2xl font-bold">Needs Date</h1>
           <p className="text-muted-foreground">Bookings waiting for date confirmation</p>
         </div>
 

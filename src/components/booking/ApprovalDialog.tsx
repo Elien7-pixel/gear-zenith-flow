@@ -86,7 +86,7 @@ export function ApprovalDialog({ bookingId, open, onOpenChange }: ApprovalDialog
               <p className="font-medium">{booking.shoot_name}</p>
             </div>
             <div>
-              <span className="text-muted-foreground">Track Number</span>
+              <span className="text-muted-foreground">Job Bag</span>
               <p className="font-medium">{booking.track_number}</p>
             </div>
             <div>
@@ -121,9 +121,10 @@ export function ApprovalDialog({ bookingId, open, onOpenChange }: ApprovalDialog
 
           <Separator />
 
+          {/* Pricing summary - Account Managers see this for approvals */}
           <div className="space-y-1 text-sm">
             <div className="flex justify-between">
-              <span>Total Ex VAT</span>
+              <span>Subtotal (Ex VAT)</span>
               <span>R{totalExVat.toFixed(2)}</span>
             </div>
             <div className="flex justify-between text-muted-foreground">
@@ -131,7 +132,7 @@ export function ApprovalDialog({ bookingId, open, onOpenChange }: ApprovalDialog
               <span>R{vatAmount.toFixed(2)}</span>
             </div>
             <div className="flex justify-between font-semibold text-base">
-              <span>Total Inc VAT</span>
+              <span>Total (Inc VAT)</span>
               <span>R{booking.total_inc_vat?.toFixed(2)}</span>
             </div>
           </div>

@@ -15,6 +15,7 @@ import PastBookings from './pages/PastBookings';
 import CalendarPage from './pages/CalendarPage';
 import RoleDebug from './pages/RoleDebug';
 import Users from './pages/Users';
+import GearManagement from './pages/GearManagement';
 import NotFound from './pages/NotFound';
 
 const queryClient = new QueryClient();
@@ -137,7 +138,7 @@ const App = () => (
                 path="/gear"
                 element={
                   <RequireAuth allowedRoles={['admin']}>
-                    <Dashboard />
+                    <GearManagement />
                   </RequireAuth>
                 }
               />
