@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useBookings } from '@/hooks/useBookings';
-import { BookingDetailsDialog } from '@/components/booking/BookingDetailsDialog';
+import { useBookingDetailsModal } from '@/components/booking/BookingDetailsModalProvider';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,7 @@ export default function CalendarPage() {
   const { user } = useAuth();
   const { data: bookings = [], isLoading } = useBookings('confirmed');
   const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
+  const { openBookingDetails } = useBookingDetailsModal();
 
   if (!user) {
     return <Navigate to="/auth" replace />;
@@ -73,7 +73,7 @@ export default function CalendarPage() {
                           key={b.id} 
                           variant="secondary" 
                           className="text-xs w-full justify-start truncate cursor-pointer hover:bg-secondary"
-                          onClick={() => setSelectedBookingId(b.id)}
+                          onClick={() => openBookingDetails(b.id, { mode: 'calendar' })}
                         >
                           {b.shoot_name}
                         </Badge>
@@ -89,13 +89,6 @@ export default function CalendarPage() {
           </div>
         )}
       </div>
-
-      <BookingDetailsDialog
-        bookingId={selectedBookingId}
-        open={!!selectedBookingId}
-        onOpenChange={(open) => !open && setSelectedBookingId(null)}
-        context="calendar"
-      />
     </DashboardLayout>
   );
 }

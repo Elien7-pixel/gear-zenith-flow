@@ -89,6 +89,7 @@ export default function BookGear() {
                 defaultDuration={metadata.shoot_duration}
                 selections={selections}
                 onSelectionsChange={setSelections}
+                shootDate={metadata.shoot_date}
               />
             </div>
             <div>
