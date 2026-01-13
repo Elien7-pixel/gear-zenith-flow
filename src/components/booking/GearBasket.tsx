@@ -9,9 +9,11 @@ interface GearBasketProps {
   onRemove: (gearId: string) => void;
   onSubmit: () => void;
   isSubmitting?: boolean;
+  submitLabel?: string;
+  hidePricing?: boolean;
 }
 
-export function GearBasket({ selections, onRemove, onSubmit, isSubmitting }: GearBasketProps) {
+export function GearBasket({ selections, onRemove, onSubmit, isSubmitting, submitLabel = 'Book Gear', hidePricing }: GearBasketProps) {
   const itemCount = selections.length;
 
   return (
@@ -66,7 +68,7 @@ export function GearBasket({ selections, onRemove, onSubmit, isSubmitting }: Gea
           onClick={onSubmit}
           disabled={selections.length === 0 || isSubmitting}
         >
-          {isSubmitting ? 'Booking...' : 'Book Gear'}
+          {isSubmitting ? 'Saving...' : submitLabel}
         </Button>
       </CardContent>
     </Card>

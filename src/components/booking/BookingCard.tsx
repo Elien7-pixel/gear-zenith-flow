@@ -1,13 +1,15 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Booking, BookingStatus } from '@/types/database';
-import { Calendar, User, Building, Film, Hash } from 'lucide-react';
+import { Calendar, Building, Film, Hash } from 'lucide-react';
 import { format } from 'date-fns';
+import { BookingActions } from './BookingActions';
 
 interface BookingCardProps {
   booking: Booking;
   onClick?: () => void;
   showCreator?: boolean;
+  onEdit?: () => void;
 }
 
 const statusConfig: Record<BookingStatus, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
@@ -20,7 +22,7 @@ const statusConfig: Record<BookingStatus, { label: string; variant: 'default' | 
   cancelled: { label: 'Cancelled', variant: 'destructive' },
 };
 
-export function BookingCard({ booking, onClick, showCreator }: BookingCardProps) {
+export function BookingCard({ booking, onClick, showCreator, onEdit }: BookingCardProps) {
   const status = statusConfig[booking.status];
 
   return (
@@ -30,8 +32,13 @@ export function BookingCard({ booking, onClick, showCreator }: BookingCardProps)
     >
       <CardHeader className="pb-2">
         <div className="flex items-start justify-between gap-2">
-          <CardTitle className="text-base font-medium">{booking.shoot_name}</CardTitle>
-          <Badge variant={status.variant}>{status.label}</Badge>
+          <CardTitle className="text-base font-medium flex-1">{booking.shoot_name}</CardTitle>
+          <div className="flex items-center gap-2">
+            <Badge variant={status.variant}>{status.label}</Badge>
+            {onEdit && (
+              <BookingActions booking={booking} onEdit={onEdit} />
+            )}
+          </div>
         </div>
       </CardHeader>
       <CardContent>
