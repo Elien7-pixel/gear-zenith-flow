@@ -26,9 +26,9 @@ const getFirstName = (fullName: string | null | undefined) => {
 };
 
 // SECURITY: Never allow self-assigned admin unless explicitly allowlisted.
-// TODO: Fill with real email(s) once confirmed.
 const ADMIN_ALLOWLIST = new Set<string>([
-  // 'gabriel@yourcompany.com',
+  'gabriel@cineone.co.za',
+  'austin@cineone.co.za',
 ]);
 
 const isAdminAllowed = (email: string | null, requestedRole: AppRole) => {
