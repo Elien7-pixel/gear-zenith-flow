@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { useForm } from 'react-hook-form';
@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Mountain, Loader2 } from 'lucide-react';
 import type { AppRole } from '@/types/database';
@@ -37,7 +38,14 @@ export function AuthForm() {
   const [isSignUp, setIsSignUp] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, user, role } = useAuth();
+
+  // If user becomes authenticated while on this form, redirect
+  useEffect(() => {
+    if (user && role) {
+      navigate('/', { replace: true });
+    }
+  }, [user, role, navigate]);
 
   const signInForm = useForm<SignInFormData>({
     resolver: zodResolver(signInSchema),
@@ -50,25 +58,38 @@ export function AuthForm() {
   });
 
   const handleSignIn = async (data: SignInFormData) => {
+    if (isLoading) return; // Prevent double submit
     setIsLoading(true);
+
     const { error } = await signIn(data.email, data.password);
-    setIsLoading(false);
 
     if (error) {
+      setIsLoading(false);
       toast.error(error.message);
-    } else {
+      return;
+    }
+
+    // Confirm session exists before navigating
+    const { data: sessionData } = await supabase.auth.getSession();
+    setIsLoading(false);
+
+    if (sessionData.session?.user) {
       toast.success('Welcome back!');
-      navigate('/');
+      navigate('/', { replace: true });
+    } else {
+      toast.error('Sign in succeeded but session not found. Please try again.');
     }
   };
 
   const handleSignUp = async (data: SignUpFormData) => {
+    if (isLoading) return; // Prevent double submit
     setIsLoading(true);
+
     // Role is selected by user - Admin role is not available for self-assignment
     const { error } = await signUp(data.email, data.password, data.fullName, data.role as AppRole);
-    setIsLoading(false);
 
     if (error) {
+      setIsLoading(false);
       // Handle "User already registered" gracefully
       const msg = error.message?.toLowerCase() ?? '';
       if (msg.includes('already registered') || msg.includes('already been registered')) {
@@ -79,12 +100,22 @@ export function AuthForm() {
         return;
       }
       toast.error(error.message);
-    } else {
+      return;
+    }
+
+    // Confirm session exists before navigating
+    const { data: sessionData } = await supabase.auth.getSession();
+    setIsLoading(false);
+
+    if (sessionData.session?.user) {
       toast.success('Account created successfully!');
-      navigate('/');
+      navigate('/', { replace: true });
+    } else {
+      toast.error('Signup succeeded but session not found. Please sign in.');
+      signInForm.setValue('email', data.email);
+      setIsSignUp(false);
     }
   };
-
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
