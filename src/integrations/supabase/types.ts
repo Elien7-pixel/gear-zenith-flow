@@ -202,6 +202,50 @@ export type Database = {
         }
         Relationships: []
       }
+      notifications: {
+        Row: {
+          action_link: string | null
+          booking_id: string | null
+          created_at: string
+          id: string
+          is_read: boolean
+          message: string
+          title: string
+          type: Database["public"]["Enums"]["notification_type"]
+          user_id: string
+        }
+        Insert: {
+          action_link?: string | null
+          booking_id?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          message: string
+          title: string
+          type: Database["public"]["Enums"]["notification_type"]
+          user_id: string
+        }
+        Update: {
+          action_link?: string | null
+          booking_id?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          message?: string
+          title?: string
+          type?: Database["public"]["Enums"]["notification_type"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -295,6 +339,13 @@ export type Database = {
         | "power_gimbals_wireless"
         | "stands_backdrops"
         | "bundles"
+      notification_type:
+        | "booking_submitted_approval"
+        | "booking_approved"
+        | "booking_declined"
+        | "booking_needs_confirmation"
+        | "booking_updated_reapproval"
+        | "xero_draft_created"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -452,6 +503,14 @@ export const Constants = {
         "power_gimbals_wireless",
         "stands_backdrops",
         "bundles",
+      ],
+      notification_type: [
+        "booking_submitted_approval",
+        "booking_approved",
+        "booking_declined",
+        "booking_needs_confirmation",
+        "booking_updated_reapproval",
+        "xero_draft_created",
       ],
     },
   },

@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { LogOut, Mountain } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 
 interface NavItem {
   label: string;
@@ -44,7 +45,8 @@ export function TopNav({ items }: TopNavProps) {
           </nav>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2">
+          <NotificationBell />
           <span className="text-sm text-muted-foreground hidden sm:block">
             {user?.email}
           </span>
