@@ -69,22 +69,33 @@ export function useBookingWithDetails(bookingId: string) {
   return useQuery({
     queryKey: ['booking', bookingId],
     queryFn: async () => {
-      // Explicit field selection - no sensitive data exposure
-      const { data: booking, error } = await supabase
-        .from('bookings')
-        .select('id, creator_id, account_manager_id, client, shoot_name, track_number, shoot_date, shoot_duration, status, decline_reason, total_ex_vat, vat_amount, total_inc_vat, approved_at, approved_by, xero_invoice_id, created_at, updated_at')
-        .eq('id', bookingId)
-        .single();
+      console.log('[FETCH_BOOKING_START]', bookingId);
 
-      if (error) throw error;
+      try {
+        // Explicit field selection - no sensitive data exposure
+        const { data: booking, error } = await supabase
+          .from('bookings')
+          .select('id, creator_id, account_manager_id, client, shoot_name, track_number, shoot_date, shoot_duration, status, decline_reason, total_ex_vat, vat_amount, total_inc_vat, approved_at, approved_by, xero_invoice_id, created_at, updated_at')
+          .eq('id', bookingId)
+          .single();
 
-      // Fetch items
-      const { data: items } = await supabase
-        .from('booking_items')
-        .select('*, gear:gear_id(*)')
-        .eq('booking_id', bookingId);
+        if (error) throw error;
 
-      return { ...booking, items } as Booking & { items: (BookingItem & { gear: any })[] };
+        // Fetch items
+        const { data: items, error: itemsError } = await supabase
+          .from('booking_items')
+          .select('*, gear:gear_id(*)')
+          .eq('booking_id', bookingId);
+
+        if (itemsError) throw itemsError;
+
+        const result = { ...booking, items } as Booking & { items: (BookingItem & { gear: any })[] };
+        console.log('[FETCH_BOOKING_SUCCESS]', result);
+        return result;
+      } catch (err) {
+        console.error('[FETCH_BOOKING_ERROR]', err);
+        throw err;
+      }
     },
     enabled: !!bookingId,
   });

@@ -1,3 +1,4 @@
+import type { KeyboardEvent, MouseEvent } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Booking, BookingStatus } from '@/types/database';
@@ -5,6 +6,7 @@ import { Calendar, Building, Film, Hash } from 'lucide-react';
 import { format } from 'date-fns';
 import { BookingActions } from './BookingActions';
 import { usePriceVisibility } from '@/hooks/usePriceVisibility';
+import { toast } from 'sonner';
 
 interface BookingCardProps {
   booking: Booking;
@@ -27,10 +29,38 @@ export function BookingCard({ booking, onClick, showCreator, onEdit }: BookingCa
   const status = statusConfig[booking.status];
   const { showPrice } = usePriceVisibility();
 
+  const resolvedBookingId = (booking as any).id ?? (booking as any).booking_id;
+
+  const openBooking = () => {
+    if (!onClick) return;
+    console.log('[BOOKING_CARD_CLICK]', { bookingId: resolvedBookingId, booking });
+    toast.success(`Opening booking ${resolvedBookingId}`);
+    onClick();
+  };
+
+  const handleClick = (e: MouseEvent<HTMLDivElement>) => {
+    if (!onClick) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openBooking();
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!onClick) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      openBooking();
+    }
+  };
+
   return (
     <Card 
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
       className={`transition-all ${onClick ? 'cursor-pointer hover:shadow-md hover:bg-secondary/20' : ''}`}
-      onClick={onClick}
+      onClick={onClick ? handleClick : undefined}
+      onKeyDown={onClick ? handleKeyDown : undefined}
     >
       <CardHeader className="pb-2">
         <div className="flex items-start justify-between gap-2">
