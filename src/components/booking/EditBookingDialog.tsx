@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useAccountManagers, useBookingWithDetails, useUpdateBooking } from '@/hooks/useBookings';
-import { DurationType, Profile, Booking, GearSelection, BookingStatus } from '@/types/database';
+import { DurationType, Booking, GearSelection, BookingStatus } from '@/types/database';
 import { CalendarIcon, FlaskConical, Loader2, AlertTriangle } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -203,15 +203,20 @@ export function EditBookingDialog({ bookingId, open, onOpenChange, onSuccess }: 
                       <span className="text-muted-foreground">Skip (Test Mode)</span>
                     </SelectItem>
                   )}
-                  {accountManagers.map((manager: Profile) => (
+                  {accountManagers.map((manager) => (
                     <SelectItem key={manager.user_id} value={manager.user_id}>
-                      {manager.full_name || manager.email}
+                      {manager.first_name || manager.full_name || 'Unnamed Account Manager'}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               {errors.account_manager_id && (
                 <p className="text-sm text-destructive">{errors.account_manager_id}</p>
+              )}
+              {!testMode && accountManagers.length === 0 && (
+                <p className="text-sm text-amber-600 dark:text-amber-400">
+                  No Account Managers found. Ask an Account Manager to sign up first.
+                </p>
               )}
             </div>
 

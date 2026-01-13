@@ -453,10 +453,10 @@ export function useAccountManagers() {
   return useQuery({
     queryKey: ['account-managers'],
     queryFn: async () => {
-      // Use the secure view that only exposes id, user_id, and full_name (no email)
+      // Use the secure view that only exposes id, user_id, full_name, first_name (no email)
       const { data, error } = await supabase
         .from('account_managers_public')
-        .select('id, user_id, full_name');
+        .select('id, user_id, full_name, first_name');
 
       if (error) throw error;
       return data || [];
