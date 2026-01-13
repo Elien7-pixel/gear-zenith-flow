@@ -92,7 +92,7 @@ Deno.serve(async (req) => {
       ? requestedRole
       : (requestedRole === 'admin' ? 'content_creator' : requestedRole);
 
-    if (!CANONONICAL_ROLES?.includes?.(effectiveRole as any)) {
+    if (!CANONICAL_ROLES.includes(effectiveRole)) {
       // (defensive) should never happen
       return new Response(JSON.stringify({ error: 'Invalid role' }), {
         status: 400,
