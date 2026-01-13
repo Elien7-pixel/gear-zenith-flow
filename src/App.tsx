@@ -12,6 +12,7 @@ import Approvals from "./pages/Approvals";
 import NeedsConfirmation from "./pages/NeedsConfirmation";
 import PastBookings from "./pages/PastBookings";
 import CalendarPage from "./pages/CalendarPage";
+import RoleDebug from "./pages/RoleDebug";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -33,6 +34,7 @@ const App = () => (
               <Route path="/past-bookings" element={<PastBookings />} />
               <Route path="/calendar" element={<CalendarPage />} />
               <Route path="/all-bookings" element={<PastBookings />} />
+              <Route path="/role-debug" element={<RoleDebug />} />
               <Route path="/gear" element={<Dashboard />} />
               <Route path="/analytics" element={<Dashboard />} />
               <Route path="*" element={<NotFound />} />

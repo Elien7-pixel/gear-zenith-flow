@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useAccountManagers } from '@/hooks/useBookings';
 import { DurationType } from '@/types/database';
-import { CalendarIcon, FlaskConical } from 'lucide-react';
+import { CalendarIcon, FlaskConical, RefreshCw } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
@@ -31,12 +31,18 @@ interface BookingMetadataDialogProps {
 }
 
 export function BookingMetadataDialog({ open, onOpenChange, onSubmit }: BookingMetadataDialogProps) {
-  const { data: accountManagers = [] } = useAccountManagers();
+  const { data: accountManagers = [], refetch, isFetching, isError, error } = useAccountManagers();
   const { testMode } = useTestMode();
   const [formData, setFormData] = useState<Partial<BookingMetadata>>({
     shoot_duration: 'full_day',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (open) {
+      void refetch();
+    }
+  }, [open, refetch]);
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
@@ -75,7 +81,19 @@ export function BookingMetadataDialog({ open, onOpenChange, onSubmit }: BookingM
         
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label>Account Manager {!testMode && '*'}</Label>
+            <div className="flex items-center justify-between gap-3">
+              <Label>Account Manager {!testMode && '*'}</Label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => refetch()}
+                disabled={isFetching}
+              >
+                <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} />
+                <span className="sr-only">Refresh list</span>
+              </Button>
+            </div>
             <Select
               value={formData.account_manager_id || ''}
               onValueChange={(value) => setFormData({ ...formData, account_manager_id: value })}
@@ -96,10 +114,15 @@ export function BookingMetadataDialog({ open, onOpenChange, onSubmit }: BookingM
                 ))}
               </SelectContent>
             </Select>
+            {isError && (
+              <p className="text-sm text-destructive">
+                Failed to load Account Managers: {(error as any)?.message ?? 'Unknown error'}
+              </p>
+            )}
             {errors.account_manager_id && (
               <p className="text-sm text-destructive">{errors.account_manager_id}</p>
             )}
-            {!testMode && accountManagers.length === 0 && (
+            {!testMode && accountManagers.length === 0 && !isError && (
               <p className="text-sm text-amber-600 dark:text-amber-400">
                 No Account Managers found. Ask an Account Manager to sign up first.
               </p>

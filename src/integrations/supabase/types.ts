@@ -306,7 +306,6 @@ export type Database = {
         Row: {
           first_name: string | null
           full_name: string | null
-          id: string | null
           user_id: string | null
         }
         Relationships: []
