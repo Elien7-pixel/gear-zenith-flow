@@ -5,6 +5,7 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useBookings } from '@/hooks/useBookings';
 import { BookingCard } from '@/components/booking/BookingCard';
 import { ConfirmDateDialog } from '@/components/booking/ConfirmDateDialog';
+import { EditBookingDialog } from '@/components/booking/EditBookingDialog';
 import { Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -12,6 +13,7 @@ export default function NeedsConfirmation() {
   const { user } = useAuth();
   const { data: bookings = [], isLoading } = useBookings('needs_confirmation');
   const [selectedBooking, setSelectedBooking] = useState<string | null>(null);
+  const [editingBookingId, setEditingBookingId] = useState<string | null>(null);
 
   if (!user) {
     return <Navigate to="/auth" replace />;
@@ -42,6 +44,7 @@ export default function NeedsConfirmation() {
                 key={booking.id}
                 booking={booking}
                 onClick={() => setSelectedBooking(booking.id)}
+                onEdit={() => setEditingBookingId(booking.id)}
               />
             ))}
           </div>
@@ -51,6 +54,12 @@ export default function NeedsConfirmation() {
           bookingId={selectedBooking}
           open={!!selectedBooking}
           onOpenChange={(open) => !open && setSelectedBooking(null)}
+        />
+
+        <EditBookingDialog
+          bookingId={editingBookingId}
+          open={!!editingBookingId}
+          onOpenChange={(open) => !open && setEditingBookingId(null)}
         />
       </div>
     </DashboardLayout>

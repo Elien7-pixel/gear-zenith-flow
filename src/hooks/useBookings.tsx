@@ -13,6 +13,16 @@ interface CreateBookingData {
   gear_selections: GearSelection[];
 }
 
+interface UpdateBookingData {
+  account_manager_id: string | null;
+  client: string;
+  shoot_name: string;
+  track_number: string;
+  shoot_date?: string;
+  shoot_duration: 'half_day' | 'full_day';
+  gear_selections: GearSelection[];
+}
+
 export function useBookings(status?: BookingStatus | BookingStatus[]) {
   const { user, role } = useAuth();
 
@@ -128,6 +138,128 @@ export function useCreateBooking() {
       if (itemsError) throw itemsError;
 
       return booking;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+    },
+  });
+}
+
+export function useUpdateBooking() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+
+  return useMutation({
+    mutationFn: async ({ 
+      bookingId, 
+      data, 
+      isResubmit = false 
+    }: { 
+      bookingId: string; 
+      data: UpdateBookingData; 
+      isResubmit?: boolean;
+    }) => {
+      if (!user) throw new Error('Not authenticated');
+
+      // Calculate new totals
+      let totalIncVat = 0;
+      data.gear_selections.forEach(selection => {
+        const price = selection.duration === 'full_day' 
+          ? selection.gear.full_day_price 
+          : selection.gear.half_day_price;
+        totalIncVat += price;
+      });
+
+      const totalExVat = totalIncVat / (1 + VAT_RATE);
+      const vatAmount = totalIncVat - totalExVat;
+
+      // Determine new status
+      const isTestMode = !data.account_manager_id;
+      let newStatus: BookingStatus | undefined;
+      
+      if (isResubmit) {
+        // Resubmitting a declined/cancelled booking
+        newStatus = isTestMode ? 'needs_confirmation' : 'pending_approval';
+      }
+
+      // Update booking
+      const updateData: any = {
+        account_manager_id: data.account_manager_id || user.id,
+        client: data.client,
+        shoot_name: data.shoot_name,
+        track_number: data.track_number,
+        shoot_date: data.shoot_date || null,
+        shoot_duration: data.shoot_duration,
+        total_ex_vat: totalExVat,
+        vat_amount: vatAmount,
+        total_inc_vat: totalIncVat,
+      };
+
+      if (newStatus) {
+        updateData.status = newStatus;
+        updateData.decline_reason = null;
+      }
+
+      const { error } = await supabase
+        .from('bookings')
+        .update(updateData)
+        .eq('id', bookingId);
+
+      if (error) throw error;
+
+      // Delete old items
+      const { error: deleteError } = await supabase
+        .from('booking_items')
+        .delete()
+        .eq('booking_id', bookingId);
+
+      if (deleteError) throw deleteError;
+
+      // Create new items
+      const items = data.gear_selections.map(selection => ({
+        booking_id: bookingId,
+        gear_id: selection.gear.id,
+        duration: selection.duration,
+        price: selection.duration === 'full_day' 
+          ? selection.gear.full_day_price 
+          : selection.gear.half_day_price,
+      }));
+
+      const { error: itemsError } = await supabase
+        .from('booking_items')
+        .insert(items);
+
+      if (itemsError) throw itemsError;
+
+      return { bookingId };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['booking'] });
+    },
+  });
+}
+
+export function useDeleteBooking() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (bookingId: string) => {
+      // Delete booking items first (cascade should handle this, but being explicit)
+      const { error: itemsError } = await supabase
+        .from('booking_items')
+        .delete()
+        .eq('booking_id', bookingId);
+
+      if (itemsError) throw itemsError;
+
+      // Delete booking
+      const { error } = await supabase
+        .from('bookings')
+        .delete()
+        .eq('id', bookingId);
+
+      if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bookings'] });

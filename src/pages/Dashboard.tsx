@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -5,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useBookings } from '@/hooks/useBookings';
 import { BookingCard } from '@/components/booking/BookingCard';
+import { EditBookingDialog } from '@/components/booking/EditBookingDialog';
 import { Loader2, Plus, ClipboardCheck, Calendar, Package, FlaskConical } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTestMode } from '@/hooks/useTestMode';
@@ -16,6 +18,7 @@ export default function Dashboard() {
   const { user, role, loading } = useAuth();
   const { testMode, toggleTestMode } = useTestMode();
   const { data: recentBookings = [], isLoading } = useBookings();
+  const [editingBookingId, setEditingBookingId] = useState<string | null>(null);
 
   if (loading) {
     return (
@@ -205,12 +208,22 @@ export default function Dashboard() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {recentBookings.slice(0, 6).map(booking => (
-                <BookingCard key={booking.id} booking={booking} />
+                <BookingCard 
+                  key={booking.id} 
+                  booking={booking}
+                  onEdit={() => setEditingBookingId(booking.id)}
+                />
               ))}
             </div>
           )}
         </div>
       </div>
+
+      <EditBookingDialog
+        bookingId={editingBookingId}
+        open={!!editingBookingId}
+        onOpenChange={(open) => !open && setEditingBookingId(null)}
+      />
     </DashboardLayout>
   );
 }
