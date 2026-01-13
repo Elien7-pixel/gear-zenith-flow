@@ -7,19 +7,10 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-interface EmailPayload {
+interface EmailRequest {
   type: string;
-  recipientEmail: string;
-  recipientName: string;
-  bookingData: {
-    shootName: string;
-    client: string;
-    trackNumber: string;
-    shootDate: string | null;
-    duration: string;
-    declineReason?: string;
-    gearItems?: string[];
-  };
+  recipientUserId: string;
+  bookingId: string;
   actionUrl: string;
 }
 
@@ -30,12 +21,88 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const payload: EmailPayload = await req.json();
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(supabaseUrl, supabaseKey);
+
+    const payload: EmailRequest = await req.json();
     
-    console.log("Sending email notification:", {
+    console.log("Email notification request:", {
       type: payload.type,
-      to: payload.recipientEmail,
-      booking: payload.bookingData?.shootName,
+      recipientUserId: payload.recipientUserId,
+      bookingId: payload.bookingId,
+    });
+
+    // Get user email from auth.users (only accessible server-side with service role)
+    const { data: userData, error: userError } = await supabase.auth.admin.getUserById(
+      payload.recipientUserId
+    );
+
+    if (userError || !userData?.user?.email) {
+      console.error("Could not get user email:", userError);
+      return new Response(
+        JSON.stringify({ success: false, error: "Could not find user email" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const recipientEmail = userData.user.email;
+
+    // Get user profile for name
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("first_name, full_name")
+      .eq("user_id", payload.recipientUserId)
+      .single();
+
+    const recipientName = profile?.first_name || profile?.full_name || "there";
+
+    // Get booking details
+    const { data: booking, error: bookingError } = await supabase
+      .from("bookings")
+      .select(`
+        shoot_name,
+        client,
+        track_number,
+        shoot_date,
+        shoot_duration,
+        decline_reason,
+        booking_items(gear(name))
+      `)
+      .eq("id", payload.bookingId)
+      .single();
+
+    if (bookingError || !booking) {
+      console.error("Could not get booking:", bookingError);
+      return new Response(
+        JSON.stringify({ success: false, error: "Could not find booking" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const gearItems = (booking.booking_items as any[])?.map(item => item.gear?.name).filter(Boolean) || [];
+
+    // Build the email payload for Google Script
+    const emailPayload = {
+      type: payload.type,
+      recipientEmail,
+      recipientName,
+      bookingData: {
+        shootName: booking.shoot_name,
+        client: booking.client,
+        trackNumber: booking.track_number,
+        shootDate: booking.shoot_date,
+        duration: booking.shoot_duration,
+        declineReason: booking.decline_reason || undefined,
+        gearItems,
+      },
+      actionUrl: payload.actionUrl,
+    };
+
+    console.log("Sending to Google Script:", {
+      type: emailPayload.type,
+      to: emailPayload.recipientEmail,
+      booking: emailPayload.bookingData.shootName,
     });
 
     // Send to Google Apps Script
@@ -44,7 +111,7 @@ Deno.serve(async (req) => {
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(emailPayload),
     });
 
     const result = await response.json();
@@ -55,22 +122,17 @@ Deno.serve(async (req) => {
       throw new Error(result.error || "Failed to send email");
     }
 
-    // Log email event to database for idempotency tracking
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabase = createClient(supabaseUrl, supabaseKey);
-
-    if (payload.bookingData) {
-      await supabase.from("email_events").insert({
-        booking_id: payload.bookingData.trackNumber, // We'll use this as reference
-        booking_version: new Date().toISOString(),
-        event_type: payload.type as any,
-        recipient_email: payload.recipientEmail,
-        status: "sent",
-      }).then(({ error }) => {
-        if (error) console.log("Email event logging (non-critical):", error.message);
-      });
-    }
+    // Log email event to database
+    await supabase.from("email_events").insert({
+      booking_id: payload.bookingId,
+      booking_version: new Date().toISOString(),
+      event_type: payload.type as any,
+      recipient_email: recipientEmail,
+      recipient_user_id: payload.recipientUserId,
+      status: "sent",
+    }).then(({ error }) => {
+      if (error) console.log("Email event logging (non-critical):", error.message);
+    });
 
     return new Response(
       JSON.stringify({ success: true, message: "Email sent successfully" }),
