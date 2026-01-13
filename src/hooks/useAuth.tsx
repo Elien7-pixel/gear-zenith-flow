@@ -92,12 +92,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     if (error) {
-      console.error('[useAuth] provisionUser error:', error.message);
+      const msg = (error as Error).message ?? String(error);
+      console.error('[useAuth] provisionUser error:', msg);
+
+      // If the backend says the token is invalid, we likely have a stale session
+      // (e.g., auth user was deleted during rollback). Clear it immediately.
+      if (msg.toLowerCase().includes('invalid auth token')) {
+        try {
+          await supabase.auth.signOut();
+        } catch {
+          // ignore
+        }
+        setRole(null);
+      }
+
       throw error;
     }
 
     console.log('[useAuth] provisionUser response:', data);
     return data as { ok?: boolean; effectiveRole?: AppRole };
+  };
+
+  const ensureValidSessionUser = async () => {
+    // Validate that the current access token maps to an existing auth user.
+    // If not, we must clear the local session to avoid infinite loops / 401s.
+    const { data, error } = await supabase.auth.getUser();
+
+    if (error || !data.user) {
+      console.warn('[useAuth] Invalid session user; signing out:', error?.message ?? 'no user');
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        // ignore
+      }
+      setSession(null);
+      setUser(null);
+      setRole(null);
+      return false;
+    }
+
+    return true;
   };
 
   const ensureUserProvisioned = async (u: User) => {
@@ -165,6 +199,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setTimeout(() => {
       void (async () => {
         try {
+          const ok = await ensureValidSessionUser();
+          if (!ok) return;
           await ensureUserProvisioned(u);
         } catch (err) {
           console.error('[useAuth] ensureUserProvisioned failed:', err);
