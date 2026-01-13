@@ -304,6 +304,7 @@ export type Database = {
     Views: {
       account_managers_public: {
         Row: {
+          first_name: string | null
           full_name: string | null
           id: string | null
           user_id: string | null
