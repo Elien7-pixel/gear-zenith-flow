@@ -32,9 +32,10 @@ export function useNotifications() {
     queryFn: async () => {
       if (!user) return [];
 
+      // Explicit field selection - no sensitive data exposure
       const { data, error } = await supabase
         .from('notifications')
-        .select('*')
+        .select('id, user_id, booking_id, type, title, message, action_link, is_read, created_at')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(50);

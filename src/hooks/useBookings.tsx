@@ -4,15 +4,15 @@ import { Booking, BookingItem, GearSelection, VAT_RATE, BookingStatus } from '@/
 import { useAuth } from './useAuth';
 import { notificationTriggers } from './useNotifications';
 
-// Helper to get user's display name
+// Helper to get user's display name - NO EMAIL EXPOSURE
 async function getUserDisplayName(userId: string): Promise<string> {
   const { data } = await supabase
     .from('profiles')
-    .select('full_name, first_name, email')
+    .select('full_name, first_name')
     .eq('user_id', userId)
     .single();
   
-  return data?.first_name || data?.full_name?.split(' ')[0] || data?.email || 'User';
+  return data?.first_name || data?.full_name?.split(' ')[0] || 'User';
 }
 
 interface CreateBookingData {
@@ -43,9 +43,10 @@ export function useBookings(status?: BookingStatus | BookingStatus[]) {
     queryFn: async () => {
       if (!user) return [];
 
+      // Explicit field selection - no sensitive data exposure
       let query = supabase
         .from('bookings')
-        .select('*')
+        .select('id, creator_id, account_manager_id, client, shoot_name, track_number, shoot_date, shoot_duration, status, decline_reason, total_ex_vat, vat_amount, total_inc_vat, approved_at, approved_by, xero_invoice_id, created_at, updated_at')
         .order('created_at', { ascending: false });
 
       if (status) {
@@ -68,9 +69,10 @@ export function useBookingWithDetails(bookingId: string) {
   return useQuery({
     queryKey: ['booking', bookingId],
     queryFn: async () => {
+      // Explicit field selection - no sensitive data exposure
       const { data: booking, error } = await supabase
         .from('bookings')
-        .select('*')
+        .select('id, creator_id, account_manager_id, client, shoot_name, track_number, shoot_date, shoot_duration, status, decline_reason, total_ex_vat, vat_amount, total_inc_vat, approved_at, approved_by, xero_invoice_id, created_at, updated_at')
         .eq('id', bookingId)
         .single();
 
