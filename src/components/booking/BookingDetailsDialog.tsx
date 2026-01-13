@@ -17,14 +17,14 @@ interface BookingDetailsDialogProps {
   context?: 'default' | 'calendar';
 }
 
-const statusConfig: Record<BookingStatus, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
-  pending_approval: { label: 'Pending Approval', variant: 'secondary' },
-  approved: { label: 'Approved', variant: 'default' },
-  declined: { label: 'Declined', variant: 'destructive' },
-  needs_confirmation: { label: 'Needs Date', variant: 'outline' },
-  confirmed: { label: 'Confirmed', variant: 'default' },
-  completed: { label: 'Completed', variant: 'secondary' },
-  cancelled: { label: 'Cancelled', variant: 'destructive' },
+const statusConfig: Record<BookingStatus, { label: string; variant: 'pending' | 'approved' | 'declined' | 'needsDate' | 'confirmed' | 'completed' | 'secondary' }> = {
+  pending_approval: { label: 'Pending Approval', variant: 'pending' },
+  approved: { label: 'Approved', variant: 'approved' },
+  declined: { label: 'Declined', variant: 'declined' },
+  needs_confirmation: { label: 'Needs Date', variant: 'needsDate' },
+  confirmed: { label: 'Confirmed', variant: 'confirmed' },
+  completed: { label: 'Completed', variant: 'completed' },
+  cancelled: { label: 'Cancelled', variant: 'declined' },
 };
 
 export function BookingDetailsDialog({ bookingId, open, onOpenChange, context = 'default' }: BookingDetailsDialogProps) {
@@ -42,14 +42,12 @@ export function BookingDetailsDialog({ bookingId, open, onOpenChange, context = 
     return anyErr?.message || anyErr?.error_description || anyErr?.hint || JSON.stringify(anyErr);
   };
 
-  // Diagnostics: open event
   useEffect(() => {
     if (open && bookingId) {
       console.log('[OPEN_BOOKING_DETAILS]', bookingId);
     }
   }, [open, bookingId]);
 
-  // Diagnostics + visible errors
   useEffect(() => {
     if (!open || !bookingId) return;
 
@@ -63,16 +61,9 @@ export function BookingDetailsDialog({ bookingId, open, onOpenChange, context = 
   }, [open, bookingId, error]);
 
   useEffect(() => {
-    if (open && bookingId && booking) {
-      console.log('[FETCH_BOOKING_SUCCESS]', booking);
-    }
-  }, [open, bookingId, booking]);
-
-  useEffect(() => {
     async function fetchNames() {
       if (!booking) return;
       
-      // Fetch creator name
       if (booking.creator_id) {
         const { data: creatorProfile } = await supabase
           .from('profiles')
@@ -84,7 +75,6 @@ export function BookingDetailsDialog({ bookingId, open, onOpenChange, context = 
         }
       }
       
-      // Fetch account manager name
       if (booking.account_manager_id) {
         const { data: amProfile } = await supabase
           .from('profiles')
@@ -102,7 +92,6 @@ export function BookingDetailsDialog({ bookingId, open, onOpenChange, context = 
     }
   }, [booking, open]);
 
-  // Always open the modal when requested, even if fetch fails
   if (!bookingId) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -118,9 +107,12 @@ export function BookingDetailsDialog({ bookingId, open, onOpenChange, context = 
   if (isLoading) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent>
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-6 w-6 animate-spin" />
+        <DialogContent className="sm:max-w-[550px]">
+          <div className="flex flex-col items-center justify-center py-12 gap-4">
+            <div className="p-4 rounded-full bg-primary/10">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            </div>
+            <p className="text-sm text-muted-foreground">Loading booking details...</p>
           </div>
         </DialogContent>
       </Dialog>
@@ -134,14 +126,14 @@ export function BookingDetailsDialog({ bookingId, open, onOpenChange, context = 
           <DialogHeader>
             <DialogTitle>Booking Details</DialogTitle>
           </DialogHeader>
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="border-destructive/30 bg-destructive/10">
             <AlertTriangle className="h-4 w-4" />
             <div>
               <AlertTitle>Could not load booking</AlertTitle>
               <AlertDescription>
-                <p>{loadError}</p>
-                <p className="mt-2">You may not have permission to view this booking.</p>
-                <p className="mt-2 text-xs text-muted-foreground">Booking ID: {bookingId}</p>
+                <p className="mt-1">{loadError}</p>
+                <p className="mt-2 text-muted-foreground">You may not have permission to view this booking.</p>
+                <p className="mt-2 text-xs text-muted-foreground/70">Booking ID: {bookingId}</p>
               </AlertDescription>
             </div>
           </Alert>
@@ -157,13 +149,13 @@ export function BookingDetailsDialog({ bookingId, open, onOpenChange, context = 
           <DialogHeader>
             <DialogTitle>Booking Details</DialogTitle>
           </DialogHeader>
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="border-destructive/30 bg-destructive/10">
             <AlertTriangle className="h-4 w-4" />
             <div>
               <AlertTitle>Booking not found</AlertTitle>
               <AlertDescription>
-                <p>This booking could not be found, or you do not have permission to view it.</p>
-                <p className="mt-2 text-xs text-muted-foreground">Booking ID: {bookingId}</p>
+                <p className="mt-1">This booking could not be found, or you do not have permission to view it.</p>
+                <p className="mt-2 text-xs text-muted-foreground/70">Booking ID: {bookingId}</p>
               </AlertDescription>
             </div>
           </Alert>
@@ -178,114 +170,81 @@ export function BookingDetailsDialog({ bookingId, open, onOpenChange, context = 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[550px] max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <div className="flex items-center gap-3">
-            <DialogTitle>{booking.shoot_name}</DialogTitle>
+      <DialogContent className="sm:max-w-[600px] max-h-[85vh] overflow-y-auto">
+        <DialogHeader className="pb-2">
+          <div className="flex items-center gap-3 flex-wrap">
+            <DialogTitle className="text-xl">{booking.shoot_name}</DialogTitle>
             <Badge variant={status.variant}>{status.label}</Badge>
           </div>
         </DialogHeader>
 
-        <div className="space-y-4 py-4">
+        <div className="space-y-6 py-2">
           {/* Core booking details */}
-          <div className="grid grid-cols-2 gap-4 text-sm">
-            <div className="flex items-start gap-2">
-              <User className="h-4 w-4 mt-0.5 text-muted-foreground" />
-              <div>
-                <span className="text-muted-foreground block">Content Creator</span>
-                <p className="font-medium">{creatorName || 'Loading...'}</p>
-              </div>
-            </div>
-            <div className="flex items-start gap-2">
-              <User className="h-4 w-4 mt-0.5 text-muted-foreground" />
-              <div>
-                <span className="text-muted-foreground block">Account Manager</span>
-                <p className="font-medium">{accountManagerName || 'N/A'}</p>
-              </div>
-            </div>
-            <div className="flex items-start gap-2">
-              <Building className="h-4 w-4 mt-0.5 text-muted-foreground" />
-              <div>
-                <span className="text-muted-foreground block">Client</span>
-                <p className="font-medium">{booking.client}</p>
-              </div>
-            </div>
-            <div className="flex items-start gap-2">
-              <Hash className="h-4 w-4 mt-0.5 text-muted-foreground" />
-              <div>
-                <span className="text-muted-foreground block">Job Bag</span>
-                <p className="font-medium">{booking.track_number}</p>
-              </div>
-            </div>
-            <div className="flex items-start gap-2">
-              <Calendar className="h-4 w-4 mt-0.5 text-muted-foreground" />
-              <div>
-                <span className="text-muted-foreground block">Shoot Date</span>
-                <p className="font-medium">
-                  {booking.shoot_date 
-                    ? format(new Date(booking.shoot_date), 'PPP')
-                    : 'To be confirmed'}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-2">
-              <Clock className="h-4 w-4 mt-0.5 text-muted-foreground" />
-              <div>
-                <span className="text-muted-foreground block">Duration</span>
-                <p className="font-medium">
-                  {booking.shoot_duration === 'full_day' ? 'Full Day (6 hours)' : 'Half Day (3 hours)'}
-                </p>
-              </div>
-            </div>
+          <div className="grid grid-cols-2 gap-4">
+            <DetailItem icon={User} label="Content Creator" value={creatorName || 'Loading...'} />
+            <DetailItem icon={User} label="Account Manager" value={accountManagerName || 'N/A'} />
+            <DetailItem icon={Building} label="Client" value={booking.client} />
+            <DetailItem icon={Hash} label="Job Bag" value={booking.track_number} />
+            <DetailItem 
+              icon={Calendar} 
+              label="Shoot Date" 
+              value={booking.shoot_date ? format(new Date(booking.shoot_date), 'PPP') : 'To be confirmed'} 
+            />
+            <DetailItem 
+              icon={Clock} 
+              label="Duration" 
+              value={booking.shoot_duration === 'full_day' ? 'Full Day (6 hours)' : 'Half Day (3 hours)'} 
+            />
           </div>
 
-          <Separator />
+          <Separator className="bg-border/50" />
 
-          {/* Gear list - always visible */}
+          {/* Gear list */}
           <div>
-            <h4 className="font-medium mb-3 flex items-center gap-2">
-              <Package className="h-4 w-4" />
+            <h4 className="font-semibold mb-4 flex items-center gap-2 text-foreground">
+              <Package className="h-4 w-4 text-primary" />
               Gear List
             </h4>
             <div className="space-y-2">
               {booking.items?.map(item => (
-                <div key={item.id} className="flex justify-between items-center text-sm p-2 bg-secondary/30 rounded-md">
+                <div key={item.id} className="flex justify-between items-center text-sm p-3 bg-secondary/30 rounded-lg border border-border/30">
                   <div className="flex items-center gap-2">
-                    <span className="font-medium">{item.gear?.name}</span>
+                    <span className="font-medium text-foreground">{item.gear?.name}</span>
                     {item.gear?.is_bundle && (
                       <Badge variant="outline" className="text-xs">Bundle</Badge>
                     )}
                   </div>
-                  <div className="flex items-center gap-3 text-muted-foreground">
-                    <span>{item.duration === 'full_day' ? 'Full Day' : 'Half Day'}</span>
+                  <div className="flex items-center gap-4 text-muted-foreground">
+                    <span className="text-xs">{item.duration === 'full_day' ? 'Full Day' : 'Half Day'}</span>
                     {showPrice && (
-                      <span className="font-medium text-foreground">R{Number(item.price).toFixed(2)}</span>
+                      <span className="font-medium text-primary">R{Number(item.price).toFixed(2)}</span>
                     )}
                   </div>
                 </div>
               ))}
               {(!booking.items || booking.items.length === 0) && (
-                <p className="text-sm text-muted-foreground text-center py-2">No gear items</p>
+                <p className="text-sm text-muted-foreground text-center py-6">No gear items</p>
               )}
             </div>
           </div>
 
-          {/* Pricing summary - only for authorized roles */}
+          {/* Pricing summary */}
           {showPrice && booking.total_inc_vat && (
             <>
-              <Separator />
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
+              <Separator className="bg-border/50" />
+              <div className="space-y-3 bg-secondary/20 rounded-xl p-4 border border-border/30">
+                <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Subtotal (Ex VAT)</span>
-                  <span>R{totalExVat.toFixed(2)}</span>
+                  <span className="text-foreground">R{totalExVat.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between text-muted-foreground">
+                <div className="flex justify-between text-sm text-muted-foreground">
                   <span>VAT (15%)</span>
                   <span>R{vatAmount.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between font-semibold text-base pt-1 border-t">
-                  <span>Total (Inc VAT)</span>
-                  <span>R{booking.total_inc_vat.toFixed(2)}</span>
+                <Separator className="bg-border/30" />
+                <div className="flex justify-between font-semibold text-base">
+                  <span className="text-foreground">Total (Inc VAT)</span>
+                  <span className="text-primary">R{booking.total_inc_vat.toFixed(2)}</span>
                 </div>
               </div>
             </>
@@ -293,5 +252,17 @@ export function BookingDetailsDialog({ bookingId, open, onOpenChange, context = 
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function DetailItem({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: string }) {
+  return (
+    <div className="flex items-start gap-3 p-3 bg-secondary/20 rounded-lg border border-border/30">
+      <Icon className="h-4 w-4 mt-0.5 text-primary/70" />
+      <div className="flex-1 min-w-0">
+        <span className="text-xs text-muted-foreground block">{label}</span>
+        <p className="font-medium text-sm text-foreground truncate">{value}</p>
+      </div>
+    </div>
   );
 }

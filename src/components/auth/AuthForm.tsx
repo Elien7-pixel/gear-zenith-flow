@@ -54,7 +54,6 @@ export function AuthForm() {
   const navigate = useNavigate();
   const { signIn, signUp, user, role, isAuthReady } = useAuth();
 
-  // If user becomes authenticated while on this form, redirect
   useEffect(() => {
     if (isAuthReady && user && role) {
       navigate(dashboardPathForRole(role), { replace: true });
@@ -78,7 +77,7 @@ export function AuthForm() {
   }, [signupEmail]);
 
   const handleSignIn = async (data: SignInFormData) => {
-    if (isLoading) return; // Prevent double submit
+    if (isLoading) return;
     setIsLoading(true);
 
     const { error } = await signIn(data.email, data.password);
@@ -89,7 +88,6 @@ export function AuthForm() {
       return;
     }
 
-    // REQUIRED: Confirm session exists before navigating
     const { data: sessionData } = await supabase.auth.getSession();
 
     if (!sessionData.session?.user) {
@@ -108,10 +106,9 @@ export function AuthForm() {
   };
 
   const handleSignUp = async (data: SignUpFormData) => {
-    if (isLoading) return; // Prevent double submit
+    if (isLoading) return;
     setIsLoading(true);
 
-    // Enforce allowlist for Admin UI selection
     const requestedRole = data.role as AppRole;
     if (requestedRole === 'admin' && !canSelectAdmin) {
       setIsLoading(false);
@@ -125,7 +122,6 @@ export function AuthForm() {
       setIsLoading(false);
       const msg = error.message?.toLowerCase() ?? '';
 
-      // REQUIRED UX: email already exists
       if (
         msg.includes('already registered') ||
         msg.includes('already been registered') ||
@@ -142,7 +138,6 @@ export function AuthForm() {
       return;
     }
 
-    // Confirm session exists before navigating
     const { data: sessionData } = await supabase.auth.getSession();
 
     if (!sessionData.session?.user) {
@@ -164,17 +159,22 @@ export function AuthForm() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <div className="p-3 rounded-full bg-secondary">
-              <Mountain className="h-8 w-8 text-primary" />
+      {/* Background gradient */}
+      <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-primary/5 pointer-events-none" />
+      
+      <Card className="w-full max-w-md relative animate-scale-in border-border/50 shadow-2xl">
+        <CardHeader className="text-center pb-2">
+          <div className="flex justify-center mb-6">
+            <div className="p-4 rounded-2xl bg-primary/10 ring-1 ring-primary/20">
+              <Mountain className="h-10 w-10 text-primary" />
             </div>
           </div>
-          <CardTitle className="text-2xl">Valhalla</CardTitle>
-          <CardDescription>{isSignUp ? 'Create your account' : 'Sign in to your account'}</CardDescription>
+          <CardTitle className="text-2xl font-bold">Valhalla</CardTitle>
+          <CardDescription className="text-muted-foreground">
+            {isSignUp ? 'Create your account' : 'Sign in to your account'}
+          </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-6">
           {isSignUp ? (
             <form onSubmit={signUpForm.handleSubmit(handleSignUp)} className="space-y-4">
               <div className="space-y-2">
@@ -187,12 +187,7 @@ export function AuthForm() {
 
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  {...signUpForm.register('email')}
-                  placeholder="you@company.com"
-                />
+                <Input id="email" type="email" {...signUpForm.register('email')} placeholder="you@company.com" />
                 {signUpForm.formState.errors.email && (
                   <p className="text-sm text-destructive">{signUpForm.formState.errors.email.message}</p>
                 )}
@@ -200,12 +195,7 @@ export function AuthForm() {
 
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  {...signUpForm.register('password')}
-                  placeholder="••••••••"
-                />
+                <Input id="password" type="password" {...signUpForm.register('password')} placeholder="••••••••" />
                 {signUpForm.formState.errors.password && (
                   <p className="text-sm text-destructive">{signUpForm.formState.errors.password.message}</p>
                 )}
@@ -235,14 +225,9 @@ export function AuthForm() {
                 {signUpForm.formState.errors.role && (
                   <p className="text-sm text-destructive">{signUpForm.formState.errors.role.message}</p>
                 )}
-                {!canSelectAdmin && (
-                  <p className="text-xs text-muted-foreground">
-                    Admin signups are restricted to approved emails.
-                  </p>
-                )}
               </div>
 
-              <Button type="submit" className="w-full" disabled={isLoading}>
+              <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
                 {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Create Account
               </Button>
@@ -259,18 +244,13 @@ export function AuthForm() {
 
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  {...signInForm.register('password')}
-                  placeholder="••••••••"
-                />
+                <Input id="password" type="password" {...signInForm.register('password')} placeholder="••••••••" />
                 {signInForm.formState.errors.password && (
                   <p className="text-sm text-destructive">{signInForm.formState.errors.password.message}</p>
                 )}
               </div>
 
-              <Button type="submit" className="w-full" disabled={isLoading}>
+              <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
                 {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Sign In
               </Button>
@@ -278,7 +258,7 @@ export function AuthForm() {
           )}
 
           <div className="mt-6 text-center">
-            <Button variant="link" onClick={() => setIsSignUp(!isSignUp)} className="text-sm" disabled={isLoading}>
+            <Button variant="link" onClick={() => setIsSignUp(!isSignUp)} className="text-sm text-muted-foreground hover:text-primary" disabled={isLoading}>
               {isSignUp ? 'Already have an account? Sign in' : "Don't have an account? Sign up"}
             </Button>
           </div>
