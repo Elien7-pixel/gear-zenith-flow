@@ -334,7 +334,7 @@ export function useApproveBooking() {
 
       const { data: booking } = await supabase
         .from('bookings')
-        .select('shoot_date, shoot_name, creator_id')
+        .select('shoot_date, shoot_name, creator_id, invoice_email_sent_at')
         .eq('id', bookingId)
         .single();
 
@@ -342,12 +342,14 @@ export function useApproveBooking() {
 
       const newStatus = booking.shoot_date ? 'confirmed' : 'needs_confirmation';
 
+      // Update booking: set status, mark as needs invoice (invoiced = false)
       const { error } = await supabase
         .from('bookings')
         .update({
           status: newStatus,
           approved_at: new Date().toISOString(),
           approved_by: user.id,
+          invoiced: false, // Mark as needs invoice
         })
         .eq('id', bookingId);
 
@@ -370,10 +372,38 @@ export function useApproveBooking() {
         );
       }
 
+      // Send invoice email to Nalize (only if not already sent - edge function handles idempotency)
+      if (!booking.invoice_email_sent_at) {
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const accessToken = sessionData?.session?.access_token;
+
+          if (accessToken) {
+            console.log('[useApproveBooking] Triggering invoice email for booking:', bookingId);
+            
+            // Fire and forget - don't block approval on email
+            supabase.functions.invoke('send-invoice-email', {
+              body: { bookingId },
+              headers: { Authorization: `Bearer ${accessToken}` },
+            }).then(({ error: emailError }) => {
+              if (emailError) {
+                console.error('[useApproveBooking] Invoice email error:', emailError);
+              } else {
+                console.log('[useApproveBooking] Invoice email sent successfully');
+              }
+            });
+          }
+        } catch (emailErr) {
+          // Don't fail approval if email fails
+          console.error('[useApproveBooking] Error triggering invoice email:', emailErr);
+        }
+      }
+
       return { bookingId, newStatus };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['needs-invoice'] });
     },
   });
 }

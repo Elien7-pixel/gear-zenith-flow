@@ -66,6 +66,8 @@ export type Database = {
           creator_id: string
           decline_reason: Database["public"]["Enums"]["decline_reason"] | null
           id: string
+          invoice_email_error: string | null
+          invoice_email_sent_at: string | null
           invoiced: boolean
           invoiced_at: string | null
           invoiced_by: string | null
@@ -89,6 +91,8 @@ export type Database = {
           creator_id: string
           decline_reason?: Database["public"]["Enums"]["decline_reason"] | null
           id?: string
+          invoice_email_error?: string | null
+          invoice_email_sent_at?: string | null
           invoiced?: boolean
           invoiced_at?: string | null
           invoiced_by?: string | null
@@ -112,6 +116,8 @@ export type Database = {
           creator_id?: string
           decline_reason?: Database["public"]["Enums"]["decline_reason"] | null
           id?: string
+          invoice_email_error?: string | null
+          invoice_email_sent_at?: string | null
           invoiced?: boolean
           invoiced_at?: string | null
           invoiced_by?: string | null

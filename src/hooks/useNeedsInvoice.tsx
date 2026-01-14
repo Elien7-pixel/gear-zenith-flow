@@ -9,13 +9,17 @@ export interface BookingForInvoice {
   shoot_name: string;
   track_number: string;
   shoot_date: string | null;
+  shoot_duration: string;
   account_manager_id: string;
   creator_id: string;
   total_ex_vat: number | null;
+  vat_amount: number | null;
   total_inc_vat: number | null;
   status: string;
   invoiced: boolean;
   invoiced_at: string | null;
+  invoice_email_sent_at: string | null;
+  invoice_email_error: string | null;
   created_at: string;
   account_manager_name?: string;
   creator_name?: string;
@@ -35,10 +39,11 @@ export function useNeedsInvoice() {
       console.log('[useNeedsInvoice] Fetching bookings needing invoice...');
 
       // Get approved bookings that haven't been invoiced
+      // Include 'needs_confirmation' as it's still an approved booking awaiting date
       const { data: bookings, error } = await supabase
         .from('bookings')
-        .select('id, client, shoot_name, track_number, shoot_date, account_manager_id, creator_id, total_ex_vat, total_inc_vat, status, invoiced, invoiced_at, created_at')
-        .in('status', ['approved', 'confirmed', 'completed'])
+        .select('id, client, shoot_name, track_number, shoot_date, shoot_duration, account_manager_id, creator_id, total_ex_vat, vat_amount, total_inc_vat, status, invoiced, invoiced_at, invoice_email_sent_at, invoice_email_error, created_at')
+        .in('status', ['approved', 'confirmed', 'completed', 'needs_confirmation'])
         .eq('invoiced', false)
         .order('created_at', { ascending: false });
 
