@@ -43,6 +43,29 @@ const isAdminAllowed = (email: string | null, requestedRole: AppRole) => {
   return ADMIN_ALLOWLIST.has(email.toLowerCase());
 };
 
+// Helper to validate token with retries for signup timing issues
+async function validateToken(admin: any, token: string, maxRetries = 3): Promise<{ user: any; error: any }> {
+  let lastError: any = null;
+  
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    const { data: { user }, error } = await admin.auth.getUser(token);
+    
+    if (!error && user) {
+      return { user, error: null };
+    }
+    
+    lastError = error;
+    console.log(`[provision-user] Token validation attempt ${attempt + 1} failed:`, error?.message);
+    
+    // Wait before retry (exponential backoff: 100ms, 200ms, 400ms)
+    if (attempt < maxRetries - 1) {
+      await new Promise(resolve => setTimeout(resolve, 100 * Math.pow(2, attempt)));
+    }
+  }
+  
+  return { user: null, error: lastError };
+}
+
 Deno.serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -73,17 +96,18 @@ Deno.serve(async (req) => {
       });
     }
 
-    const {
-      data: { user },
-      error: userError,
-    } = await admin.auth.getUser(token);
+    // Validate token with retries for signup timing
+    const { user, error: userError } = await validateToken(admin, token);
 
     if (userError || !user) {
+      console.error('[provision-user] Token validation failed after retries:', userError?.message);
       return new Response(JSON.stringify({ error: 'Invalid auth token' }), {
         status: 401,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
+
+    console.log('[provision-user] Authenticated user:', user.id, user.email);
 
     const body = await req.json().catch(() => ({}));
 
@@ -114,6 +138,8 @@ Deno.serve(async (req) => {
         ? body.firstName.trim()
         : getFirstName(fullName);
 
+    console.log('[provision-user] Provisioning:', { userId: user.id, effectiveRole, firstName, fullName });
+
     // Transactional provisioning via DB function.
     const { data: provisionData, error: provisionError } = await admin.rpc('provision_user', {
       _user_id: user.id,
@@ -123,12 +149,15 @@ Deno.serve(async (req) => {
     });
 
     if (provisionError) {
+      console.error('[provision-user] Provisioning failed:', provisionError.message);
+      
       // Rollback: delete the auth user to avoid leaving a broken, half-provisioned account.
       // This is safe even if the user already existed (deleteUser would just fail).
       try {
         await admin.auth.admin.deleteUser(user.id);
-      } catch {
-        // ignore
+        console.log('[provision-user] Rolled back auth user:', user.id);
+      } catch (deleteErr) {
+        console.error('[provision-user] Failed to rollback user:', deleteErr);
       }
 
       return new Response(JSON.stringify({ error: provisionError.message }), {
@@ -137,11 +166,14 @@ Deno.serve(async (req) => {
       });
     }
 
+    console.log('[provision-user] Success:', { userId: user.id, effectiveRole });
+
     return new Response(JSON.stringify({ ok: true, effectiveRole, provisionData }), {
       status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (e) {
+    console.error('[provision-user] Unexpected error:', e);
     return new Response(JSON.stringify({ error: e instanceof Error ? e.message : 'Unknown error' }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
