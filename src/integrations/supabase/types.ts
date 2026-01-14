@@ -66,6 +66,9 @@ export type Database = {
           creator_id: string
           decline_reason: Database["public"]["Enums"]["decline_reason"] | null
           id: string
+          invoiced: boolean
+          invoiced_at: string | null
+          invoiced_by: string | null
           shoot_date: string | null
           shoot_duration: Database["public"]["Enums"]["duration_type"]
           shoot_name: string
@@ -86,6 +89,9 @@ export type Database = {
           creator_id: string
           decline_reason?: Database["public"]["Enums"]["decline_reason"] | null
           id?: string
+          invoiced?: boolean
+          invoiced_at?: string | null
+          invoiced_by?: string | null
           shoot_date?: string | null
           shoot_duration: Database["public"]["Enums"]["duration_type"]
           shoot_name: string
@@ -106,6 +112,9 @@ export type Database = {
           creator_id?: string
           decline_reason?: Database["public"]["Enums"]["decline_reason"] | null
           id?: string
+          invoiced?: boolean
+          invoiced_at?: string | null
+          invoiced_by?: string | null
           shoot_date?: string | null
           shoot_duration?: Database["public"]["Enums"]["duration_type"]
           shoot_name?: string
@@ -306,6 +315,51 @@ export type Database = {
         Row: {
           first_name: string | null
           full_name: string | null
+          user_id: string | null
+        }
+        Relationships: []
+      }
+      analytics_financials_monthly: {
+        Row: {
+          avg_booking_value: number | null
+          booking_count: number | null
+          month: string | null
+          revenue_ex_vat: number | null
+          revenue_inc_vat: number | null
+        }
+        Relationships: []
+      }
+      analytics_gear_usage: {
+        Row: {
+          approved_usage: number | null
+          declined_usage: number | null
+          gear_id: string | null
+          gear_name: string | null
+          is_bundle: boolean | null
+          last_used_date: string | null
+          needs_date_usage: number | null
+          pending_usage: number | null
+          usage_count: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_items_gear_id_fkey"
+            columns: ["gear_id"]
+            isOneToOne: false
+            referencedRelation: "gear"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      analytics_staff_counts: {
+        Row: {
+          approved_count: number | null
+          declined_count: number | null
+          display_name: string | null
+          needs_date_count: number | null
+          pending_count: number | null
+          role_type: string | null
+          total_bookings: number | null
           user_id: string | null
         }
         Relationships: []
