@@ -17,6 +17,7 @@ import CalendarPage from './pages/CalendarPage';
 import RoleDebug from './pages/RoleDebug';
 import Users from './pages/Users';
 import GearManagement from './pages/GearManagement';
+import Analytics from './pages/Analytics';
 import NotFound from './pages/NotFound';
 
 const queryClient = new QueryClient();
@@ -148,8 +149,8 @@ const App = () => (
               <Route
                 path="/analytics"
                 element={
-                  <RequireAuth allowedRoles={['admin']}>
-                    <Dashboard />
+                  <RequireAuth allowedRoles={['admin', 'account_manager']}>
+                    <Analytics />
                   </RequireAuth>
                 }
               />

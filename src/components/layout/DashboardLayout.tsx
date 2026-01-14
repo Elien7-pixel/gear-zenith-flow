@@ -20,18 +20,21 @@ const accountManagerNav = [
   { label: 'Needs Date', href: '/needs-confirmation' },
   { label: 'Approved Bookings', href: '/past-bookings' },
   { label: 'Calendar', href: '/calendar' },
+  { label: 'Analytics', href: '/analytics' },
 ];
 
 const adminNav = [
   { label: 'Home', href: '/' },
   { label: 'All Bookings', href: '/all-bookings' },
+  { label: 'Pending Approvals', href: '/approvals' },
   { label: 'Needs Date', href: '/needs-confirmation' },
   { label: 'Approved Bookings', href: '/past-bookings' },
   { label: 'Calendar', href: '/calendar' },
+  // These will go into "More" dropdown
+  { label: 'Analytics', href: '/analytics' },
+  { label: 'Gear Management', href: '/gear' },
   { label: 'Users', href: '/users' },
   { label: 'Role Debug', href: '/role-debug' },
-  { label: 'Gear Management', href: '/gear' },
-  { label: 'Analytics', href: '/analytics' },
 ];
 
 export function DashboardLayout({ children }: DashboardLayoutProps) {
