@@ -6,7 +6,7 @@ import { useBookingDetailsModal } from '@/components/booking/BookingDetailsModal
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, FileText, CheckCircle, Calendar, User, Briefcase, RefreshCw } from 'lucide-react';
+import { Loader2, FileText, CheckCircle, Calendar, User, Briefcase, RefreshCw, Clock, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 
 export default function NeedsInvoice() {
@@ -29,6 +29,16 @@ export default function NeedsInvoice() {
   const formatCurrency = (value: number | null) => {
     if (value === null) return '—';
     return `R ${value.toLocaleString('en-ZA', { minimumFractionDigits: 2 })}`;
+  };
+
+  const getStatusBadge = (status: string, invoiceEmailSent: boolean) => {
+    if (status === 'needs_confirmation') {
+      return <Badge variant="pending">Awaiting Date</Badge>;
+    }
+    if (!invoiceEmailSent) {
+      return <Badge variant="destructive">Email Pending</Badge>;
+    }
+    return <Badge variant="pending">Needs Invoice</Badge>;
   };
 
   return (
@@ -75,7 +85,7 @@ export default function NeedsInvoice() {
                       <h3 className="font-semibold text-foreground">{booking.shoot_name}</h3>
                       <p className="text-sm text-muted-foreground">{booking.client}</p>
                     </div>
-                    <Badge variant="pending">Needs Invoice</Badge>
+                    {getStatusBadge(booking.status, !!booking.invoice_email_sent_at)}
                   </div>
 
                   <div className="space-y-2 text-sm mb-4">
@@ -83,20 +93,49 @@ export default function NeedsInvoice() {
                       <Briefcase className="h-4 w-4" />
                       <span>Job Bag: {booking.track_number}</span>
                     </div>
-                    {booking.shoot_date && (
-                      <div className="flex items-center gap-2 text-muted-foreground">
-                        <Calendar className="h-4 w-4" />
-                        <span>{format(new Date(booking.shoot_date), 'dd MMM yyyy')}</span>
-                      </div>
-                    )}
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <Calendar className="h-4 w-4" />
+                      <span>
+                        {booking.shoot_date 
+                          ? format(new Date(booking.shoot_date), 'dd MMM yyyy')
+                          : 'Date: To be confirmed'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <Clock className="h-4 w-4" />
+                      <span>{booking.shoot_duration === 'full_day' ? 'Full Day' : 'Half Day'}</span>
+                    </div>
                     <div className="flex items-center gap-2 text-muted-foreground">
                       <User className="h-4 w-4" />
                       <span>AM: {booking.account_manager_name} · CC: {booking.creator_name}</span>
                     </div>
-                    <div className="flex items-center gap-2 font-medium text-foreground">
-                      <FileText className="h-4 w-4" />
-                      <span>Total: {formatCurrency(booking.total_inc_vat)}</span>
+                    
+                    {/* Pricing breakdown */}
+                    <div className="pt-2 border-t border-border space-y-1">
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Subtotal (ex VAT):</span>
+                        <span>{formatCurrency(booking.total_ex_vat)}</span>
+                      </div>
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>VAT (15%):</span>
+                        <span>{formatCurrency(booking.vat_amount)}</span>
+                      </div>
+                      <div className="flex justify-between font-medium text-foreground">
+                        <span className="flex items-center gap-1">
+                          <FileText className="h-4 w-4" />
+                          Total (inc VAT):
+                        </span>
+                        <span>{formatCurrency(booking.total_inc_vat)}</span>
+                      </div>
                     </div>
+
+                    {/* Email status */}
+                    {booking.invoice_email_error && (
+                      <div className="flex items-center gap-2 text-destructive text-xs pt-2">
+                        <AlertCircle className="h-3 w-3" />
+                        <span>Email failed: {booking.invoice_email_error}</span>
+                      </div>
+                    )}
                   </div>
 
                   <Button
