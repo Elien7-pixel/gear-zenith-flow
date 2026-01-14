@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
 import { TopNav } from './TopNav';
 import { useAuth } from '@/hooks/useAuth';
+import { useAuth } from '@/hooks/useAuth';
 
 interface DashboardLayoutProps {
   children: ReactNode;
