@@ -18,6 +18,7 @@ import RoleDebug from './pages/RoleDebug';
 import Users from './pages/Users';
 import GearManagement from './pages/GearManagement';
 import Analytics from './pages/Analytics';
+import NeedsInvoice from './pages/NeedsInvoice';
 import NotFound from './pages/NotFound';
 
 const queryClient = new QueryClient();
@@ -151,6 +152,14 @@ const App = () => (
                 element={
                   <RequireAuth allowedRoles={['admin', 'account_manager']}>
                     <Analytics />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/needs-invoice"
+                element={
+                  <RequireAuth allowedRoles={['admin']}>
+                    <NeedsInvoice />
                   </RequireAuth>
                 }
               />

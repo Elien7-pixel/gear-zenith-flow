@@ -1,7 +1,6 @@
 import { ReactNode } from 'react';
 import { TopNav } from './TopNav';
 import { useAuth } from '@/hooks/useAuth';
-import { useAuth } from '@/hooks/useAuth';
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -33,6 +32,7 @@ const adminNav = [
   { label: 'Calendar', href: '/calendar' },
   // These will go into "More" dropdown
   { label: 'Analytics', href: '/analytics' },
+  { label: 'Needs Invoice', href: '/needs-invoice' },
   { label: 'Gear Management', href: '/gear' },
   { label: 'Users', href: '/users' },
   { label: 'Role Debug', href: '/role-debug' },
