@@ -51,6 +51,13 @@ export type Database = {
             foreignKeyName: "booking_items_gear_id_fkey"
             columns: ["gear_id"]
             isOneToOne: false
+            referencedRelation: "analytics_gear_usage"
+            referencedColumns: ["gear_id"]
+          },
+          {
+            foreignKeyName: "booking_items_gear_id_fkey"
+            columns: ["gear_id"]
+            isOneToOne: false
             referencedRelation: "gear"
             referencedColumns: ["id"]
           },
@@ -347,15 +354,7 @@ export type Database = {
           pending_usage: number | null
           usage_count: number | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "booking_items_gear_id_fkey"
-            columns: ["gear_id"]
-            isOneToOne: false
-            referencedRelation: "gear"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       analytics_staff_counts: {
         Row: {

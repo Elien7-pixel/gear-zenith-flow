@@ -35,8 +35,18 @@ async function sendEmailNotification(request: EmailRequest): Promise<void> {
   try {
     console.log('Sending email notification request:', request);
     
+    // Get current session for auth header
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData?.session?.access_token;
+    
+    if (!accessToken) {
+      console.error('No auth token available for email notification');
+      return;
+    }
+    
     const { data, error } = await supabase.functions.invoke('send-email-notification', {
       body: request,
+      headers: { Authorization: `Bearer ${accessToken}` },
     });
     
     if (error) {
