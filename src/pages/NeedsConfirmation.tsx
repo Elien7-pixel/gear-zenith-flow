@@ -21,15 +21,19 @@ export default function NeedsConfirmation() {
     return <Navigate to="/auth" replace />;
   }
 
-  // Content Creators can confirm dates, others can just view
-  const isContentCreator = role === 'content_creator';
+  // Content Creators and Account Managers can confirm dates, Admins can view
+  const canSetDate = role === 'content_creator' || role === 'account_manager';
 
   return (
     <DashboardLayout>
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold">Needs Date</h1>
-          <p className="text-muted-foreground">Bookings waiting for date confirmation</p>
+          <p className="text-muted-foreground">
+            {canSetDate 
+              ? "Select a booking to add a shoot date" 
+              : "Bookings waiting for date confirmation"}
+          </p>
         </div>
 
         {isLoading ? (
@@ -46,7 +50,7 @@ export default function NeedsConfirmation() {
               <BookingCard
                 key={String(booking.id ?? booking.booking_id ?? booking.booking_uuid)}
                 booking={booking}
-                onClick={(bookingId) => (isContentCreator ? setSelectedBooking(bookingId) : openBookingDetails(bookingId))}
+                onClick={(bookingId) => (canSetDate ? setSelectedBooking(bookingId) : openBookingDetails(bookingId))}
                 onEdit={() => setEditingBookingId(booking.id)}
               />
             ))}
