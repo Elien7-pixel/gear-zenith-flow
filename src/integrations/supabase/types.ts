@@ -371,6 +371,43 @@ export type Database = {
       }
     }
     Functions: {
+      get_financial_analytics_monthly: {
+        Args: never
+        Returns: {
+          avg_booking_value: number
+          booking_count: number
+          month: string
+          revenue_ex_vat: number
+          revenue_inc_vat: number
+        }[]
+      }
+      get_gear_analytics: {
+        Args: never
+        Returns: {
+          approved_usage: number
+          declined_usage: number
+          gear_id: string
+          gear_name: string
+          is_bundle: boolean
+          last_used_date: string
+          needs_date_usage: number
+          pending_usage: number
+          usage_count: number
+        }[]
+      }
+      get_staff_analytics: {
+        Args: never
+        Returns: {
+          approved_count: number
+          declined_count: number
+          display_name: string
+          needs_date_count: number
+          pending_count: number
+          role_type: string
+          total_bookings: number
+          user_id: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
