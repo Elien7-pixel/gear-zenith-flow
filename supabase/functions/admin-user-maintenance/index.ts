@@ -3,10 +3,25 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+// CORS: Restrict to specific allowed origins
+const ALLOWED_ORIGINS = [
+  'https://gear-zenith-flow.lovable.app',
+  'http://localhost:8080',
+  'http://localhost:5173',
+];
+
+// Security headers to protect against common attacks
+const securityHeaders = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'X-XSS-Protection': '1; mode=block',
 };
+
+const getCorsHeaders = (origin: string | null) => ({
+  'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin || '') ? origin! : ALLOWED_ORIGINS[0],
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  ...securityHeaders,
+});
 
 type AppRole = 'content_creator' | 'account_manager' | 'admin';
 
@@ -79,6 +94,9 @@ const deleteUserEverywhere = async (admin: any, targetUserId: string) => {
 };
 
 Deno.serve(async (req) => {
+  const origin = req.headers.get('Origin');
+  const corsHeaders = getCorsHeaders(origin);
+
   // CORS
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });

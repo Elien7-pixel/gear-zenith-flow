@@ -18,11 +18,21 @@ const ADMIN_ALLOWLIST = new Set<string>(['gabriel@cineone.co.za', 'austin@cineon
 
 const signInSchema = z.object({
   email: z.string().email('Invalid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
 });
 
+const passwordSchema = z.string()
+  .min(8, 'Password must be at least 8 characters')
+  .regex(/[A-Z]/, 'Must contain an uppercase letter')
+  .regex(/[a-z]/, 'Must contain a lowercase letter')
+  .regex(/[0-9]/, 'Must contain a number');
+
 const signUpSchema = signInSchema.extend({
-  fullName: z.string().min(2, 'Name must be at least 2 characters'),
+  fullName: z.string()
+    .min(2, 'Name must be at least 2 characters')
+    .max(100, 'Name too long')
+    .regex(/^[a-zA-Z\s\-']+$/, 'Name contains invalid characters'),
+  password: passwordSchema,
   role: z.enum(['content_creator', 'account_manager', 'admin'] as const, {
     required_error: 'Please select a role',
   }),

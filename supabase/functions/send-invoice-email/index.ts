@@ -1,9 +1,44 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+// CORS: Restrict to specific allowed origins
+const ALLOWED_ORIGINS = [
+  "https://gear-zenith-flow.lovable.app",
+  "http://localhost:8080",
+  "http://localhost:5173",
+];
+
+// Security headers to protect against common attacks
+const securityHeaders = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "X-XSS-Protection": "1; mode=block",
 };
+
+const getCorsHeaders = (origin: string | null) => ({
+  "Access-Control-Allow-Origin": ALLOWED_ORIGINS.includes(origin || "") ? origin! : ALLOWED_ORIGINS[0],
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  ...securityHeaders,
+});
+
+// Rate limiting: prevent spam/brute force attacks
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(userId: string, limit = 10, windowMs = 60000): boolean {
+  const now = Date.now();
+  const record = rateLimitMap.get(userId);
+
+  if (!record || now > record.resetAt) {
+    rateLimitMap.set(userId, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+
+  if (record.count >= limit) return false;
+  record.count++;
+  return true;
+}
+
+// UUID validation
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface InvoiceEmailRequest {
   bookingId: string;
@@ -17,6 +52,9 @@ interface GearItem {
 }
 
 Deno.serve(async (req) => {
+  const origin = req.headers.get("Origin");
+  const corsHeaders = getCorsHeaders(origin);
+
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -53,6 +91,14 @@ Deno.serve(async (req) => {
 
     console.log("Authenticated user:", user.id);
 
+    // Rate limit check: 10 requests per minute per user
+    if (!checkRateLimit(user.id)) {
+      return new Response(
+        JSON.stringify({ success: false, error: "Too many requests. Please try again later." }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     if (!webhookUrl) {
       console.error("INVOICE_EMAIL_WEBHOOK_URL not configured");
       return new Response(
@@ -62,6 +108,15 @@ Deno.serve(async (req) => {
     }
 
     const payload: InvoiceEmailRequest = await req.json();
+
+    // Validate UUID format
+    if (!UUID_REGEX.test(payload.bookingId)) {
+      return new Response(
+        JSON.stringify({ success: false, error: "Invalid booking ID format" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     console.log("Invoice email request for booking:", payload.bookingId);
 
     // Get booking with all details
@@ -90,6 +145,28 @@ Deno.serve(async (req) => {
       return new Response(
         JSON.stringify({ success: false, error: "Could not find booking" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Authorization check: verify caller has permission to send invoice for this booking
+    const isCreator = user.id === booking.creator_id;
+    const isAccountManager = user.id === booking.account_manager_id;
+
+    // Check if user is admin
+    const { data: roleData } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .eq("role", "admin")
+      .single();
+
+    const isAdmin = !!roleData;
+
+    if (!isCreator && !isAccountManager && !isAdmin) {
+      console.error("Authorization denied for user:", user.id);
+      return new Response(
+        JSON.stringify({ success: false, error: "Forbidden: No access to this booking" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -180,9 +257,10 @@ Deno.serve(async (req) => {
     const actionUrl = `https://gear-zenith-flow.lovable.app/needs-invoice`;
 
     // Build email payload for Google Apps Script
+    const invoiceRecipientEmail = Deno.env.get("INVOICE_RECIPIENT_EMAIL") || "nalize@zenithoptima.com";
     const emailPayload = {
       type: "booking_needs_invoice",
-      recipientEmail: "nalize@zenithoptima.com",
+      recipientEmail: invoiceRecipientEmail,
       recipientName: "Nalize",
       bookingData: {
         bookingId: booking.id,
@@ -203,9 +281,8 @@ Deno.serve(async (req) => {
       actionUrl: actionUrl,
     };
 
-    console.log("Sending invoice email to Nalize:", {
-      shootName: booking.shoot_name,
-      client: booking.client,
+    console.log("Sending invoice email:", {
+      bookingId: payload.bookingId,
       gearCount: gearItems.length,
     });
 
