@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzV1BKjsHPeyOPj6P7jyfnCfiLRvMKgCQ2BRZjjtM-bEDwzN-TGycw3cm591U6_Q5eegg/exec";
+const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
+const FROM_EMAIL = Deno.env.get("FROM_EMAIL") || "Valhalla <onboarding@resend.dev>";
 
 // CORS: Restrict to specific allowed origins
 const ALLOWED_ORIGINS = [
@@ -192,44 +193,121 @@ Deno.serve(async (req) => {
 
     const gearItems = (booking.booking_items as any[])?.map(item => item.gear?.name).filter(Boolean) || [];
 
-    // Build the email payload for Google Script
-    const emailPayload = {
-      type: payload.type,
-      recipientEmail,
-      recipientName,
-      bookingData: {
-        shootName: booking.shoot_name,
-        client: booking.client,
-        trackNumber: booking.track_number,
-        shootDate: booking.shoot_date,
-        duration: booking.shoot_duration,
-        declineReason: booking.decline_reason || undefined,
-        gearItems,
+    // Build email subject and body based on notification type
+    const emailTemplates: Record<string, { subject: string; body: string }> = {
+      booking_submitted_approval: {
+        subject: `Approval Needed: ${booking.shoot_name}`,
+        body: `
+          <h2>New Booking Requires Approval</h2>
+          <p>Hi ${recipientName},</p>
+          <p>A new booking has been submitted and requires your approval.</p>
+          <h3>Booking Details:</h3>
+          <ul>
+            <li><strong>Shoot:</strong> ${booking.shoot_name}</li>
+            <li><strong>Client:</strong> ${booking.client}</li>
+            <li><strong>Job Bag:</strong> ${booking.track_number}</li>
+            <li><strong>Date:</strong> ${booking.shoot_date || 'TBC'}</li>
+            <li><strong>Duration:</strong> ${booking.shoot_duration === 'full_day' ? 'Full Day' : 'Half Day'}</li>
+            <li><strong>Gear:</strong> ${gearItems.join(', ') || 'None'}</li>
+          </ul>
+          <p><a href="${payload.actionUrl}" style="background:#3b82f6;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;">Review Booking</a></p>
+        `,
       },
-      actionUrl: payload.actionUrl,
+      booking_approved: {
+        subject: `Booking Approved: ${booking.shoot_name}`,
+        body: `
+          <h2>Your Booking Has Been Approved!</h2>
+          <p>Hi ${recipientName},</p>
+          <p>Great news! Your booking has been approved.</p>
+          <h3>Booking Details:</h3>
+          <ul>
+            <li><strong>Shoot:</strong> ${booking.shoot_name}</li>
+            <li><strong>Client:</strong> ${booking.client}</li>
+            <li><strong>Date:</strong> ${booking.shoot_date || 'TBC'}</li>
+          </ul>
+          <p><a href="${payload.actionUrl}" style="background:#22c55e;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;">View Booking</a></p>
+        `,
+      },
+      booking_declined: {
+        subject: `Booking Declined: ${booking.shoot_name}`,
+        body: `
+          <h2>Booking Declined</h2>
+          <p>Hi ${recipientName},</p>
+          <p>Unfortunately, your booking has been declined.</p>
+          <h3>Details:</h3>
+          <ul>
+            <li><strong>Shoot:</strong> ${booking.shoot_name}</li>
+            <li><strong>Reason:</strong> ${booking.decline_reason === 'no_budget' ? 'No Budget' : booking.decline_reason === 'out_of_budget' ? 'Out of Budget' : 'Cancelled'}</li>
+          </ul>
+          <p><a href="${payload.actionUrl}" style="background:#6b7280;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;">View Details</a></p>
+        `,
+      },
+      booking_needs_confirmation: {
+        subject: `Date Required: ${booking.shoot_name}`,
+        body: `
+          <h2>Booking Approved - Date Required</h2>
+          <p>Hi ${recipientName},</p>
+          <p>Your booking has been approved but needs a confirmed date.</p>
+          <h3>Booking Details:</h3>
+          <ul>
+            <li><strong>Shoot:</strong> ${booking.shoot_name}</li>
+            <li><strong>Client:</strong> ${booking.client}</li>
+          </ul>
+          <p><a href="${payload.actionUrl}" style="background:#f59e0b;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;">Confirm Date</a></p>
+        `,
+      },
+      booking_updated_reapproval: {
+        subject: `Re-Approval Needed: ${booking.shoot_name}`,
+        body: `
+          <h2>Booking Updated - Re-Approval Required</h2>
+          <p>Hi ${recipientName},</p>
+          <p>A booking has been updated and requires your re-approval.</p>
+          <h3>Booking Details:</h3>
+          <ul>
+            <li><strong>Shoot:</strong> ${booking.shoot_name}</li>
+            <li><strong>Client:</strong> ${booking.client}</li>
+          </ul>
+          <p><a href="${payload.actionUrl}" style="background:#3b82f6;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;">Review Changes</a></p>
+        `,
+      },
+    };
+
+    const template = emailTemplates[payload.type] || {
+      subject: `Valhalla Notification: ${booking.shoot_name}`,
+      body: `<p>You have a new notification regarding ${booking.shoot_name}.</p><p><a href="${payload.actionUrl}">View Details</a></p>`,
     };
 
     console.log("Sending email:", {
-      type: emailPayload.type,
+      type: payload.type,
       bookingId: payload.bookingId,
       recipientUserId: payload.recipientUserId,
     });
 
-    // Send to Google Apps Script
-    const response = await fetch(GOOGLE_SCRIPT_URL, {
+    // Send via Resend API
+    if (!RESEND_API_KEY) {
+      throw new Error("RESEND_API_KEY not configured");
+    }
+
+    const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
+        "Authorization": `Bearer ${RESEND_API_KEY}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(emailPayload),
+      body: JSON.stringify({
+        from: FROM_EMAIL,
+        to: [recipientEmail],
+        subject: template.subject,
+        html: template.body,
+      }),
     });
 
     const result = await response.json();
-    
-    console.log("Google Script response:", result);
 
-    if (!result.success) {
-      throw new Error(result.error || "Failed to send email");
+    console.log("Resend response:", result);
+
+    if (!response.ok) {
+      throw new Error(result.message || "Failed to send email");
     }
 
     // Log email event to database

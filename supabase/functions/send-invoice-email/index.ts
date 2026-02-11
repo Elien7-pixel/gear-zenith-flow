@@ -1,5 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
+const FROM_EMAIL = Deno.env.get("FROM_EMAIL") || "Valhalla <onboarding@resend.dev>";
+
 // CORS: Restrict to specific allowed origins
 const ALLOWED_ORIGINS = [
   "https://gear-zenith-flow.lovable.app",
@@ -63,7 +66,6 @@ Deno.serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const webhookUrl = Deno.env.get("INVOICE_EMAIL_WEBHOOK_URL");
     const supabase = createClient(supabaseUrl, supabaseKey);
 
     // Authenticate the request - require valid JWT token
@@ -99,10 +101,10 @@ Deno.serve(async (req) => {
       );
     }
 
-    if (!webhookUrl) {
-      console.error("INVOICE_EMAIL_WEBHOOK_URL not configured");
+    if (!RESEND_API_KEY) {
+      console.error("RESEND_API_KEY not configured");
       return new Response(
-        JSON.stringify({ success: false, error: "Webhook URL not configured" }),
+        JSON.stringify({ success: false, error: "Email service not configured" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -253,59 +255,77 @@ Deno.serve(async (req) => {
       : "To be confirmed";
 
     // Build action URL
-    const appUrl = Deno.env.get("SUPABASE_URL")?.replace(".supabase.co", "") || "";
     const actionUrl = `https://gear-zenith-flow.lovable.app/needs-invoice`;
 
-    // Build email payload for Google Apps Script
+    // Get invoice recipient from environment or use default
     const invoiceRecipientEmail = Deno.env.get("INVOICE_RECIPIENT_EMAIL") || "nalize@zenithoptima.com";
-    const emailPayload = {
-      type: "booking_needs_invoice",
-      recipientEmail: invoiceRecipientEmail,
-      recipientName: "Nalize",
-      bookingData: {
-        bookingId: booking.id,
-        accountManager: accountManagerName,
-        contentCreator: contentCreatorName,
-        shootDate: shootDate,
-        client: booking.client,
-        shootName: booking.shoot_name,
-        jobBag: booking.track_number,
-        duration: durationLabel,
-        gearItems: gearItems,
-        pricing: {
-          subtotalExVat: booking.total_ex_vat || 0,
-          vat: booking.vat_amount || 0,
-          totalIncVat: booking.total_inc_vat || 0,
-        },
-      },
-      actionUrl: actionUrl,
-    };
+
+    // Format gear list for email
+    const gearListHtml = gearItems.map(item => `<li>${item}</li>`).join('');
+
+    // Build email HTML
+    const emailHtml = `
+      <h2>Invoice Required</h2>
+      <p>Hi,</p>
+      <p>A booking has been approved and requires an invoice.</p>
+
+      <h3>Booking Details:</h3>
+      <table style="border-collapse: collapse; width: 100%; max-width: 500px;">
+        <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Shoot Name</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${booking.shoot_name}</td></tr>
+        <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Client</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${booking.client}</td></tr>
+        <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Job Bag</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${booking.track_number}</td></tr>
+        <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Shoot Date</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${shootDate}</td></tr>
+        <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Duration</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${durationLabel}</td></tr>
+        <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Account Manager</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${accountManagerName}</td></tr>
+        <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Content Creator</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${contentCreatorName}</td></tr>
+      </table>
+
+      <h3>Gear Items:</h3>
+      <ul>${gearListHtml || '<li>No gear items</li>'}</ul>
+
+      <h3>Pricing:</h3>
+      <table style="border-collapse: collapse; width: 100%; max-width: 300px;">
+        <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Subtotal (ex VAT)</strong></td><td style="padding: 8px; border: 1px solid #ddd; text-align: right;">R ${(booking.total_ex_vat || 0).toFixed(2)}</td></tr>
+        <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>VAT (15%)</strong></td><td style="padding: 8px; border: 1px solid #ddd; text-align: right;">R ${(booking.vat_amount || 0).toFixed(2)}</td></tr>
+        <tr style="background: #f5f5f5;"><td style="padding: 8px; border: 1px solid #ddd;"><strong>Total (inc VAT)</strong></td><td style="padding: 8px; border: 1px solid #ddd; text-align: right;"><strong>R ${(booking.total_inc_vat || 0).toFixed(2)}</strong></td></tr>
+      </table>
+
+      <p style="margin-top: 24px;">
+        <a href="${actionUrl}" style="background:#3b82f6;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;">View in Valhalla</a>
+      </p>
+    `;
 
     console.log("Sending invoice email:", {
       bookingId: payload.bookingId,
       gearCount: gearItems.length,
     });
 
-    // Send to Google Apps Script
-    const response = await fetch(webhookUrl, {
+    // Send via Resend API
+    const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
+        "Authorization": `Bearer ${RESEND_API_KEY}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(emailPayload),
+      body: JSON.stringify({
+        from: FROM_EMAIL,
+        to: [invoiceRecipientEmail],
+        subject: `Invoice Required: ${booking.shoot_name} - ${booking.client}`,
+        html: emailHtml,
+      }),
     });
 
     const result = await response.json();
-    console.log("Google Script response:", result);
+    console.log("Resend response:", result);
 
-    if (!result.success) {
+    if (!response.ok) {
       // Log error to database
       await supabase
         .from("bookings")
-        .update({ invoice_email_error: result.error || "Failed to send email" })
+        .update({ invoice_email_error: result.message || "Failed to send email" })
         .eq("id", payload.bookingId);
 
-      throw new Error(result.error || "Failed to send email");
+      throw new Error(result.message || "Failed to send email");
     }
 
     // Mark email as sent (idempotency)
