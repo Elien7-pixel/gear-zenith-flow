@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useAuth, dashboardPathForRole } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { Mountain, Loader2 } from 'lucide-react';
+import { Mountain, Loader2, Mail, CheckCircle } from 'lucide-react';
 import type { AppRole } from '@/types/database';
 
 const ADMIN_ALLOWLIST = new Set<string>(['gabriel@cineone.co.za', 'austin@cineone.co.za']);
@@ -61,6 +61,8 @@ const getRoleForUserId = async (userId: string): Promise<AppRole | null> => {
 export function AuthForm() {
   const [isSignUp, setIsSignUp] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [showEmailConfirmation, setShowEmailConfirmation] = useState(false);
+  const [confirmationEmail, setConfirmationEmail] = useState('');
   const navigate = useNavigate();
   const { signIn, signUp, user, role, isAuthReady } = useAuth();
 
@@ -151,10 +153,10 @@ export function AuthForm() {
     const { data: sessionData } = await supabase.auth.getSession();
 
     if (!sessionData.session?.user) {
+      // Email confirmation is required - show confirmation screen
       setIsLoading(false);
-      toast.error('Account created but session not found. Please sign in.');
-      signInForm.setValue('email', data.email);
-      setIsSignUp(false);
+      setConfirmationEmail(data.email);
+      setShowEmailConfirmation(true);
       return;
     }
 
@@ -167,11 +169,61 @@ export function AuthForm() {
     navigate(dashboardPathForRole(dbRole ?? requestedRole), { replace: true });
   };
 
+  // Email confirmation screen
+  if (showEmailConfirmation) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
+        <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-primary/5 pointer-events-none" />
+
+        <Card className="w-full max-w-md relative animate-scale-in border-border/50 shadow-2xl">
+          <CardHeader className="text-center pb-2">
+            <div className="flex justify-center mb-6">
+              <div className="p-4 rounded-2xl bg-green-500/10 ring-1 ring-green-500/20">
+                <CheckCircle className="h-10 w-10 text-green-500" />
+              </div>
+            </div>
+            <CardTitle className="text-2xl font-bold">Thank You for Signing Up!</CardTitle>
+            <CardDescription className="text-muted-foreground">
+              Your account has been created successfully
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-6 text-center space-y-6">
+            <div className="p-4 bg-muted rounded-lg">
+              <Mail className="h-12 w-12 mx-auto text-primary mb-4" />
+              <p className="text-sm text-muted-foreground">
+                We've sent a confirmation email to:
+              </p>
+              <p className="font-medium text-foreground mt-1">
+                {confirmationEmail}
+              </p>
+            </div>
+
+            <p className="text-sm text-muted-foreground">
+              Please check your inbox and click the confirmation link to activate your account.
+            </p>
+
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                setShowEmailConfirmation(false);
+                setIsSignUp(false);
+                signInForm.setValue('email', confirmationEmail);
+              }}
+            >
+              Back to Sign In
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       {/* Background gradient */}
       <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-primary/5 pointer-events-none" />
-      
+
       <Card className="w-full max-w-md relative animate-scale-in border-border/50 shadow-2xl">
         <CardHeader className="text-center pb-2">
           <div className="flex justify-center mb-6">
