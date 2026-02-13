@@ -11,6 +11,7 @@ type AppRole = 'content_creator' | 'account_manager' | 'admin';
 
 // CORS: Restrict to specific allowed origins
 const ALLOWED_ORIGINS = [
+  'https://valhalagear.vercel.app',
   'https://gear-zenith-flow.lovable.app',
   'http://localhost:8080',
   'http://localhost:5173',
