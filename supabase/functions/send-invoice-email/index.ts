@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-const FROM_EMAIL = Deno.env.get("FROM_EMAIL") || "Valhalla <ai@sherbetagency.com>";
+const FROM_EMAIL = Deno.env.get("FROM_EMAIL") || "Valhalla <notifications@resourcegearhub.com>";
 
 // CORS: Restrict to specific allowed origins
 const ALLOWED_ORIGINS = [
