@@ -254,9 +254,6 @@ Deno.serve(async (req) => {
         })
       : "To be confirmed";
 
-    // Build action URL
-    const actionUrl = `https://gear-zenith-flow.lovable.app/needs-invoice`;
-
     // Get invoice recipient from environment or use default
     const invoiceRecipientEmail = Deno.env.get("INVOICE_RECIPIENT_EMAIL") || "nalize@zenithoptima.com";
 
@@ -290,9 +287,6 @@ Deno.serve(async (req) => {
         <tr style="background: #f5f5f5;"><td style="padding: 8px; border: 1px solid #ddd;"><strong>Total (inc VAT)</strong></td><td style="padding: 8px; border: 1px solid #ddd; text-align: right;"><strong>R ${(booking.total_inc_vat || 0).toFixed(2)}</strong></td></tr>
       </table>
 
-      <p style="margin-top: 24px;">
-        <a href="${actionUrl}" style="background:#3b82f6;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;">View in Valhalla</a>
-      </p>
     `;
 
     console.log("Sending invoice email:", {
